@@ -37,8 +37,8 @@ export default function ImmersiveResidence() {
     (async () => {
       setLoading(true);
       const db = supabase as any;
-      let res = await db.from("residences").select("*").eq("slug", slug).maybeSingle();
-      if (!res.data) res = await db.from("residences").select("*").eq("id", slug).maybeSingle();
+      let res = await db.from("reskonnect_public_catalog_v").select("*").eq("slug", slug).maybeSingle();
+      if (!res.data) res = await db.from("reskonnect_public_catalog_v").select("*").eq("id", slug).maybeSingle();
       if (!active) return;
       if (!res.data) { setLoading(false); return; }
       setResidence(res.data);
