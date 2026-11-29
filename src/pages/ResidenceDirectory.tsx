@@ -18,7 +18,7 @@ export default function ResidenceDirectory(){
  useEffect(()=>{
   let active=true;
   const load=async()=>{
-   const {data,error:failed}=await (supabase as any).from("reskonnect_guest_residences_v")
+   const {data,error:failed}=await (supabase as any).from("reskonnect_public_catalog_v")
     .select("id,slug,name,city,campus,address").eq("is_visible",true)
     .order("name",{ascending:true}).limit(1000);
    if(!active)return;
