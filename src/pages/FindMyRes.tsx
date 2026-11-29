@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRealtimeResidences } from "@/hooks/useRealtimeResidences";
+import { exactCampusSearch } from "@/constants/institutionOptions";
 import { useResidenceFilters, isMockResidence } from "@/hooks/useResidenceFilters";
 import {isPromotedResidence,isDirectoryOnlyResidence,sortResidencesForDiscovery} from "@/lib/residenceDiscoveryPolicy";
 import { useResidenceSections } from "@/hooks/useResidenceSections";
@@ -242,7 +243,7 @@ const FindMyRes = () => {
     : promotedMatches;
   const visibleResidences=mainResults.slice(0,visibleCount);
   const hasMore=visibleCount<mainResults.length;
-  const directoryResults=searchingByName?[]:directoryMatches;
+  const directoryResults=searchingByName&&!exactCampusSearch(filters.searchQuery,filters.institutionType)?[]:directoryMatches;
   const nearbyMatches=searchingByName?closestResidences:closestResidences.filter(isPromotedResidence);
 
   // Real listings only; sponsorship/editorial placement never lifts search-only records.
