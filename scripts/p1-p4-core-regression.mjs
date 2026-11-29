@@ -84,6 +84,8 @@ const tourSnapshot = {
 
 const failure = {
   accessOnce:false,
+  accessHeld:false,
+  accessFailureHits:0,
   dashboardOnce:false,
   residencesOnce:false,
   applicationDetailsOnce:false,
@@ -111,7 +113,7 @@ async function api(route) {
   if (path.includes("/auth/v1/token")) return json(route,session);
   if (path.includes("/auth/v1/user")) return json(route,user);
   if (path.includes("/rest/v1/rpc/get_my_access_context")) {
-    if (failure.accessOnce) { failure.accessOnce=false; return json(route,{message:"fixture access outage"},503); }
+    if (failure.accessHeld || failure.accessOnce) { failure.accessOnce=false; failure.accessFailureHits++; return json(route,{message:"fixture access outage"},503); }
     return json(route,{staff_role:null,admin_departments:[],is_student:true,is_recruiter:false,is_pending_recruiter:false,is_tumelo_partner:false});
   }
   if (path.includes("/rest/v1/rpc/my_reskonnect_command_centre")) {
@@ -188,7 +190,11 @@ const browser=await chromium.launch({headless:true});
 try {
   const context=await browser.newContext({viewport:{width:412,height:915},isMobile:true,serviceWorkers:"block",locale:"en-ZA"});
   await context.routeWebSocket("**/*",socket=>socket.close());
-  await context.addInitScript(()=>{ window.Capacitor={isNativePlatform:()=>true}; });
+  await context.addInitScript(()=>{
+    window.Capacitor={isNativePlatform:()=>true};
+    // Browser-only Turnstile fixture; never changes deployed Auth or calls Cloudflare.
+    window.turnstile={render(_host,options){queueMicrotask(()=>options.callback("fixture-turnstile-proof"));return "fixture-widget";},remove(){}};
+  });
   await context.route("**/*",async route=>{
     const url=new URL(route.request().url());
     if(url.origin===origin)return route.continue();
@@ -215,10 +221,13 @@ try {
 
   // First authenticated access lookup fails: Auth must remain fail-closed and
   // expose recovery before any account-specific redirect occurs.
-  failure.accessOnce=true;
+  failure.accessHeld=true;
+  const priorAccessFailures=failure.accessFailureHits;
   await page.getByRole("button",{name:"Sign In",exact:true}).click();
   await page.getByText(/Your signed-in session is saved, but account permissions could not be verified/).waitFor({timeout:15000});
   assert.ok(page.url().endsWith("/auth"),"auth page redirected before access verification");
+  assert.ok(failure.accessFailureHits>priorAccessFailures,"the mocked permissions outage was not actually exercised");
+  failure.accessHeld=false;
   await page.getByRole("button",{name:"Retry account check"}).click();
   await page.waitForURL("**/dashboard");
   await page.getByText("Good to see you, Core.").waitFor({timeout:15000});
