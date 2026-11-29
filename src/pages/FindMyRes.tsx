@@ -227,7 +227,8 @@ const FindMyRes = () => {
   // Explicit name searches include EVERY published residence; normal browsing
   // promotes only the image-ready or admin-approved residences. All other
   // records remain in the secondary directory, map and canonical detail URLs.
-  const searchingByName=filters.searchQuery.trim().length>0;
+  const campusQuery=exactCampusSearch(filters.searchQuery,filters.institutionType);
+  const searchingByName=filters.searchQuery.trim().length>0&&!campusQuery;
   const normalizedNameQuery=filters.searchQuery.trim().toLocaleLowerCase("en-ZA").replace(/\s+/g," ");
   // A broad place/campus search must not turn all unpartnered directory entries
   // into high-visibility cards. Only matches to an actual residence NAME can
@@ -243,7 +244,7 @@ const FindMyRes = () => {
     : promotedMatches;
   const visibleResidences=mainResults.slice(0,visibleCount);
   const hasMore=visibleCount<mainResults.length;
-  const directoryResults=searchingByName&&!exactCampusSearch(filters.searchQuery,filters.institutionType)?[]:directoryMatches;
+  const directoryResults=searchingByName?[]:directoryMatches;
   const nearbyMatches=searchingByName?closestResidences:closestResidences.filter(isPromotedResidence);
 
   // Real listings only; sponsorship/editorial placement never lifts search-only records.
