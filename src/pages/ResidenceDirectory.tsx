@@ -18,7 +18,7 @@ export default function ResidenceDirectory(){
  useEffect(()=>{
   let active=true;
   const load=async()=>{
-   const {data,error:failed}=await (supabase as any).from("residences")
+   const {data,error:failed}=await (supabase as any).from("reskonnect_guest_residences_v")
     .select("id,slug,name,city,campus,address").eq("is_visible",true)
     .order("name",{ascending:true}).limit(1000);
    if(!active)return;
@@ -35,7 +35,7 @@ export default function ResidenceDirectory(){
  },[rows,query]);
  return <DashboardLayout>
   <SEO noIndex={false} title="Accommodation Directory A–Z | ResKonnect" canonicalPath="/directory/residences"
-   description="Find a specific student residence by name, city, campus or address on ResKonnect. View its individual listing, including free and incomplete directory entries."/>
+   description="Find a specific student residence by name, city or campus on ResKonnect. View its individual listing, including free and incomplete directory entries."/>
   <main className="mx-auto max-w-6xl space-y-5 px-4 py-8 sm:px-6">
    <Link to="/findmyres" className="inline-flex items-center gap-2 text-sm font-bold text-primary hover:underline">
     <ArrowLeft className="h-4 w-4"/>Back to photo-first accommodation discovery
@@ -59,7 +59,7 @@ export default function ResidenceDirectory(){
        <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"/>
        <span className="min-w-0"><span className="block break-words text-sm font-bold">{residence.name}</span>
         <span className="mt-1 inline-flex max-w-full items-center gap-1 text-[11px] text-muted-foreground">
-         <MapPin className="h-3 w-3 shrink-0"/><span className="truncate">{residence.city||residence.campus||residence.address||"Address details pending"}</span>
+         <MapPin className="h-3 w-3 shrink-0"/><span className="truncate">{residence.city||residence.campus||"Area details pending"}</span>
         </span></span>
       </Link>)}
      </div>
