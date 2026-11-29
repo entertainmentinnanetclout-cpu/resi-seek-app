@@ -1,34 +1,18 @@
-import {useEffect,useMemo,useState} from "react";
+import {useMemo,useState} from "react";
 import {Link} from "react-router-dom";
 import {ArrowLeft,Building2,MapPin,Search} from "lucide-react";
 import SEO from "@/components/SEO";
 import DashboardLayout from "@/components/DashboardLayout";
 import {Input} from "@/components/ui/input";
-import {supabase} from "@/integrations/supabase/client";
+import {useRealtimeResidences} from "@/hooks/useRealtimeResidences";
 
 type DirectoryResidence={
  id:string;slug:string|null;name:string;city:string|null;campus:string|null;address:string|null;
 };
 
 export default function ResidenceDirectory(){
- const [rows,setRows]=useState<DirectoryResidence[]>([]);
- const [loading,setLoading]=useState(true);
- const [error,setError]=useState("");
+ const {residences:rows,loading,error,refresh}=useRealtimeResidences();
  const [query,setQuery]=useState("");
- useEffect(()=>{
-  let active=true;
-  const load=async()=>{
-   const {data,error:failed}=await (supabase as any).from("reskonnect_public_catalog_v")
-    .select("id,slug,name,city,campus,address").eq("is_visible",true)
-    .order("name",{ascending:true}).limit(1000);
-   if(!active)return;
-   setRows(failed?[]:(data||[]));
-   setError(failed?"The accommodation directory is temporarily unavailable. Please retry from Find My Res.":"");
-   setLoading(false);
-  };
-  void load();
-  return()=>{active=false;};
- },[]);
  const matching=useMemo(()=>{
   const term=query.trim().toLowerCase();
   return term?rows.filter(r=>[r.name,r.city,r.campus,r.address].some(value=>String(value||"").toLowerCase().includes(term))):rows;
@@ -48,13 +32,13 @@ export default function ResidenceDirectory(){
     </p>
    </header>
    <div className="relative max-w-xl"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"/>
-    <Input className="pl-9" aria-label="Search residence directory by name or location" placeholder="Search residence name, campus or street" value={query} onChange={e=>setQuery(e.target.value)}/>
+    <Input className="pl-9" aria-label="Search residence directory by name or location" placeholder="Search residence name, campus or area" value={query} onChange={e=>setQuery(e.target.value)}/>
    </div>
    {loading?<p role="status" className="text-sm text-muted-foreground">Loading published residence names…</p>:
-    error?<p role="alert" className="rounded-xl border border-amber-500/40 p-4 text-sm">{error}</p>:<>
+    error&&!rows.length?<div role="alert" className="rounded-xl border border-amber-500/40 p-4 text-sm">{error}<button className="ml-3 font-bold underline" onClick={refresh}>Retry</button></div>:<>
      <p className="text-xs font-semibold text-muted-foreground">{matching.length} matching published residences</p>
      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-      {matching.map(residence=><Link key={residence.id} to={`/find-my-res/${encodeURIComponent(residence.slug||residence.id)}`}
+      {matching.map((residence:DirectoryResidence)=><Link key={residence.id} to={`/find-my-res/${encodeURIComponent(residence.slug||residence.id)}`}
        className="flex min-w-0 items-start gap-3 rounded-xl border bg-card p-3 transition hover:border-primary/40 hover:bg-muted/30">
        <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"/>
        <span className="min-w-0"><span className="block break-words text-sm font-bold">{residence.name}</span>
