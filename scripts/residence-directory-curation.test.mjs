@@ -40,10 +40,12 @@ test("all published properties remain name-searchable, direct-link accessible an
  assert.match(finder,/const directoryMatches=filteredResidences\.filter\(isDirectoryOnlyResidence\)/);
  assert.match(finder,/directoryResults\.slice\(0,directoryCount\)/);
  assert.match(finder,/Searchable A–Z|Full searchable A–Z residence directory/);
- assert.ok(hook.includes("signedIn?\'residences\':GUEST_RESIDENCE_VIEW"));
+ assert.match(hook,/loadPublishedCatalogue\(controller\.signal\)/);
+ assert.match(hook,/Authorization:\x27Bearer \x27\+EXTERNAL_SUPABASE_ANON_KEY/);
+ assert.match(hook,/if\(!signedIn\)return publicRows\.map\(guestResidence\)/);
  assert.match(detail,/noIndex=\{residence\.is_visible === false\}/);
  assert.match(directory,/useRealtimeResidences\(\)/);
- assert.match(directory,/\.eq\("is_visible",true\)/);
+ assert.match(hook,/url\.searchParams\.set\(\x27is_visible\x27,\x27eq.true\x27\)/);
  assert.match(directory,/\/find-my-res\/\$\{encodeURIComponent\(residence\.slug\|\|residence\.id\)\}/);
  assert.match(app,/path="\/directory\/residences"/);
  assert.match(sitemap,/"\/directory\/residences"/);
