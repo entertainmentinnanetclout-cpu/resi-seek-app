@@ -18,6 +18,7 @@ import { RESKONNECT_WHATSAPP } from "@/lib/constants";
 import { StatusBadge, residenceStatus } from "./StatusBadge";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import {unlockAuthPath} from "@/components/auth/AccountUnlockCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { publicPrivateMonthlyRent, hasVerifiedPrivateRent, reportedCampusDistanceKm } from "@/lib/residenceListingEvidence";
@@ -80,7 +81,7 @@ export function ResidencePropertyCard({ residence, onApply, matchScore, rating, 
     event.stopPropagation();
     if (!user) {
       toast.info("Sign in to reserve for the 2027 intake.");
-      navigate(`/auth?returnTo=${encodeURIComponent(`/find?reserve=2027&residence=${slug}`)}`);
+      navigate(unlockAuthPath("reservation",`/find?reserve=2027&residence=${slug}`));
       return;
     }
     setReservationOpen(true);
@@ -125,7 +126,7 @@ export function ResidencePropertyCard({ residence, onApply, matchScore, rating, 
           {promoLive && <Badge className="border-0 bg-amber-500 text-white shadow-md"><Tag className="mr-1 h-3 w-3" />{residence.promo_badge || "PROMO"}</Badge>}
           {verifiedPricing && <Badge className="border-0 bg-emerald-600 text-white shadow-md"><BadgeCheck className="mr-1 h-3 w-3" />PRICE VERIFIED</Badge>}
           {isSpotlight && <Badge className="border-0 bg-gradient-spotlight text-white shadow-md"><Sparkles className="mr-1 h-3 w-3" />Spotlight</Badge>}
-          {nsfasAccredited&&<Badge className="border border-emerald-500/25 bg-white text-[10px] font-black text-emerald-800">✓ NSFAS accredited</Badge>}
+          {nsfasAccredited&&<Badge className="border border-emerald-500/25 bg-gradient-to-br from-white via-[#f8fafc] to-[#eef3fa] text-[10px] font-black text-emerald-800">✓ NSFAS accredited</Badge>}
           {accredited&&!nsfasAccredited&&<Badge className="border border-emerald-500/25 bg-white text-[10px] font-black text-emerald-800">Verified accreditation</Badge>}
         </div>
         {matchScore !== undefined && matchScore > 0 && <div className="absolute left-3 top-3 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-[#000F2F]/90 text-xs font-black text-white shadow-lg backdrop-blur">{matchScore}%</div>}
@@ -141,7 +142,7 @@ export function ResidencePropertyCard({ residence, onApply, matchScore, rating, 
           <div className="flex min-w-0 shrink-0 flex-wrap justify-end gap-1">{residence.accepts_nsfas && <Badge className="border border-mint/40 bg-mint/15 text-[10px] text-mint">Accepts NSFAS funding</Badge>}{residence.accepts_private && <Badge className="border border-violet/40 bg-violet/15 text-[10px] text-violet">Private</Badge>}</div>
         </div>
 
-        {roomPricing.length > 0 ? <div className="space-y-2 rounded-xl border bg-muted/25 p-2.5"><div className="flex items-center justify-between gap-2"><p className="text-[11px] font-bold uppercase tracking-wide">Room options</p><span className="shrink-0 text-[10px] text-muted-foreground">{residence.pricing_year || 2027} pricing</span></div>{pricedRooms.slice(0, 3).map((room: any) => <div key={room.id || room.name} className="grid min-w-0 grid-cols-[minmax(0,1fr),auto] gap-2 rounded-lg bg-background p-2 text-xs"><div className="min-w-0"><p className="truncate font-semibold">{room.name}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{Number(room.available_beds || 0)} beds available{feeText(room.deposit) ? ` · Deposit ${feeText(room.deposit)}` : ""}</p></div><div className="text-right"><p className="font-bold">Private {Number(room.promo_price || room.private_price || 0) > 0 ? money(Number(room.promo_price || room.private_price)) : "—"}</p><p className="mt-0.5 text-[10px] text-muted-foreground">NSFAS {Number(room.nsfas_price || 0) > 0 ? money(Number(room.nsfas_price)) : "funded rate"}</p></div></div>)}</div> : (residence.accepts_nsfas || residence.accepts_private) && <div className="grid grid-cols-2 gap-2 rounded-xl border bg-muted/30 p-2.5 text-xs"><div className="min-w-0"><p className="font-semibold">Private</p><p className="mt-0.5 truncate text-muted-foreground">{privatePrice > 0 ? `${money(privatePrice)}/mo` : "Ask residence"}</p></div><div className="min-w-0 border-l pl-2"><p className="font-semibold">NSFAS-funded</p><p className="mt-0.5 truncate text-muted-foreground">{nsfasPrice > 0 ? `${money(nsfasPrice)}/mo` : "Separate funded rate"}</p></div><p className="col-span-2 text-[10px] leading-relaxed text-muted-foreground">Private and NSFAS-funded rates are separate commercial arrangements.</p></div>}
+        {signedIn && roomPricing.length > 0 ? <div className="space-y-2 rounded-xl border bg-muted/25 p-2.5"><div className="flex items-center justify-between gap-2"><p className="text-[11px] font-bold uppercase tracking-wide">Room options</p><span className="shrink-0 text-[10px] text-muted-foreground">{residence.pricing_year || 2027} pricing</span></div>{pricedRooms.slice(0, 3).map((room: any) => <div key={room.id || room.name} className="grid min-w-0 grid-cols-[minmax(0,1fr),auto] gap-2 rounded-lg bg-background p-2 text-xs"><div className="min-w-0"><p className="truncate font-semibold">{room.name}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{Number(room.available_beds || 0)} beds available{feeText(room.deposit) ? ` · Deposit ${feeText(room.deposit)}` : ""}</p></div><div className="text-right"><p className="font-bold">Private {Number(room.promo_price || room.private_price || 0) > 0 ? money(Number(room.promo_price || room.private_price)) : "—"}</p><p className="mt-0.5 text-[10px] text-muted-foreground">NSFAS {Number(room.nsfas_price || 0) > 0 ? money(Number(room.nsfas_price)) : "funded rate"}</p></div></div>)}</div> : (residence.accepts_nsfas || residence.accepts_private) && <div className="grid grid-cols-2 gap-2 rounded-xl border bg-muted/30 p-2.5 text-xs"><div className="min-w-0"><p className="font-semibold">Private</p><p className="mt-0.5 truncate text-muted-foreground">{privatePrice > 0 ? `${money(privatePrice)}/mo` : "Ask residence"}</p></div><div className="min-w-0 border-l pl-2"><p className="font-semibold">NSFAS-funded</p><p className="mt-0.5 truncate text-muted-foreground">{nsfasPrice > 0 ? `${money(nsfasPrice)}/mo` : "Separate funded rate"}</p></div><p className="col-span-2 text-[10px] leading-relaxed text-muted-foreground">Private and NSFAS-funded rates are separate commercial arrangements.</p></div>}
 
         {promoLive && <div className="rounded-xl border border-amber-300/60 bg-amber-50/70 p-3 text-amber-950 dark:bg-amber-950/20 dark:text-amber-100"><div className="flex items-center gap-2 text-xs font-bold"><Tag className="h-3.5 w-3.5" />{residence.promo_title || "Accommodation promotion"}</div>{residence.promo_description && <p className="mt-1 text-[11px] leading-relaxed opacity-80">{residence.promo_description}</p>}</div>}
 
