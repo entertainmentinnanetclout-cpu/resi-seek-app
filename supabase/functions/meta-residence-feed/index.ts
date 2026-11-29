@@ -224,7 +224,7 @@ Deno.serve(async(req:Request)=>{
       "virtual_tour_url","amenities","room_type","room_types","singles_available","distance_from_campus","latitude","longitude",
       "google_maps_url","updated_at"
     ].join(",");
-    const endpoint=new URL(supabaseUrl+"/rest/v1/residences");
+    const endpoint=new URL(supabaseUrl+"/rest/v1/reskonnect_public_catalog_v");
     endpoint.searchParams.set("select",select);
     endpoint.searchParams.set("is_visible","eq.true");
     endpoint.searchParams.set("order","province.asc.nullslast,campus.asc.nullslast,name.asc");

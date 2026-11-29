@@ -1,5 +1,15 @@
-import { ExternalLink, MapPin } from "lucide-react";
+import { ExternalLink, MapPin, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate, useLocation } from "react-router-dom";
+
+/** Decorative map: no real coordinates, tiles, iframe, hidden link or hover reveal. */
+export function LockedResidenceMap({compact=true}:{compact?:boolean}) {
+ const navigate=useNavigate();const location=useLocation();
+ return <div className={`relative isolate overflow-hidden rounded-xl border bg-slate-100 ${compact?"min-h-28":"min-h-56"}`}>
+ <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none blur-[7px] opacity-75" style={{backgroundImage:"repeating-linear-gradient(35deg, transparent 0 22px, #fff 23px 29px, transparent 30px 55px),repeating-linear-gradient(115deg,#dce7df 0 37px,#f1efe7 38px 70px)"}}/>
+ <div className={`relative flex ${compact?"min-h-28":"min-h-56"} flex-col items-center justify-center gap-2 px-3 py-5 text-center text-slate-900`}><LockKeyhole className="h-5 w-5"/><p className="text-xs font-bold">Login to see the full address</p><Button type="button" size="sm" onClick={e=>{e.stopPropagation();navigate(`/auth?returnTo=${encodeURIComponent(location.pathname+location.search)}`);}}>Log in to view map</Button></div></div>;
+}
 
 interface ResidenceMapPreviewProps {
   name: string;
@@ -19,6 +29,8 @@ const googleMapsUrl = (name: string, address?: string | null, latitude?: number 
 };
 
 export function ResidenceMapPreview({ name, address, latitude, longitude, compact = true }: ResidenceMapPreviewProps) {
+  const {user,isLoading}=useAuth();
+  if(isLoading||!user||user.is_anonymous)return <LockedResidenceMap compact={compact}/>;
   const lat = Number(latitude);
   const lng = Number(longitude);
   const hasCoordinates = latitude !== null && latitude !== undefined && longitude !== null && longitude !== undefined && Number.isFinite(lat) && Number.isFinite(lng);

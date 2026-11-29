@@ -87,7 +87,7 @@ const SeoListingResults = ({ heading, query, emptyText, fallbackTo = "/find" }: 
         // expanding during the public listing query. Results are narrowed to
         // the Residence display contract below, and RLS stays enforced.
         let req = (supabase as any)
-          .from("residences")
+          .from("reskonnect_public_catalog_v")
           .select(
             "id, slug, name, address, campus, province, city, place_label, price, private_price, nsfas_price, promo_price, promo_active, promo_starts_at, promo_ends_at, price_verified_at, image_url, cover_image_url, images, available_spots, capacity, accepts_nsfas, accepts_private, accepts_tvet, accepts_university, room_type, room_types, singles_available, amenities, has_wifi, has_parking, is_furnished, utilities_included, reservations_2027_open, discovery_placement, listing_relationship, is_spotlight, is_trusted",
           )

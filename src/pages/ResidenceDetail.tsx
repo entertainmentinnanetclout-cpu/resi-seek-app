@@ -30,7 +30,7 @@ import {usePublicLivingSignals} from "@/hooks/usePublicLivingSignals";
 import ReviewForm from "@/components/ReviewForm";
 import ResidenceBrandStudioCard from "@/components/findmyres/ResidenceBrandStudioCard";
 import ResidenceInstitutionBadges from "@/components/findmyres/ResidenceInstitutionBadges";
-import ResidenceMapPreview from "@/components/findmyres/ResidenceMapPreview";
+import ResidenceMapPreview, {LockedResidenceMap} from "@/components/findmyres/ResidenceMapPreview";
 import ResidenceJourneyPanel from "@/components/conversion/ResidenceJourneyPanel";
 import { ReferralBanner } from "@/components/referrals/ReferralBanner";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +44,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { BRAND } from "@/constants/brand";
 import { useAuth } from "@/contexts/AuthContext";
+import {GUEST_RESIDENCE_VIEW,guestResidence} from "@/lib/residenceGuestPrivacy";
 import { supabase } from "@/integrations/supabase/client";
 import {getResidenceIntake,canApplyToResidence,ACCOMMODATION_APPLICATION_YEAR,type ResidenceIntakeRule} from "@/lib/residenceIntake";
 import {checkStudentHousingChoice} from "@/lib/studentHousingLimit";
@@ -100,10 +101,13 @@ const ResidenceDetail = () => {
   const params = useParams<{ id?: string; slug?: string }>();
   const routeKey = params.id || params.slug;
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const [residence, setResidence] = useState<any>(null);
+  const { user,isLoading:authLoading } = useAuth();
+  const signedIn=!!user&&!user.is_anonymous&&!authLoading;
+  const [rawResidence, setResidence] = useState<any>(null);
+  const residence=useMemo(()=>rawResidence&&(signedIn?rawResidence:guestResidence(rawResidence)),[rawResidence,signedIn]);
   const [roomPrices, setRoomPrices] = useState<RoomPrice[]>([]);
-  const [related, setRelated] = useState<any[]>([]);
+  const [rawRelated, setRelated] = useState<any[]>([]);
+  const related=useMemo(()=>signedIn?rawRelated:rawRelated.map(guestResidence),[rawRelated,signedIn]);
   const [reviews, setReviews] = useState<any[]>([]);
   const livingSignals=usePublicLivingSignals();
   const [loading, setLoading] = useState(true);
@@ -133,7 +137,7 @@ const ResidenceDetail = () => {
   const capacity = Number(residence?.capacity || 0);
   const is2027Open = Boolean(residence?.reservations_2027_open);
   const intakeOpen=canApplyToResidence(intakeRule);
-  const locationLabel = residence?.place_label || residence?.campus || residence?.city || "Student accommodation";
+  const locationLabel = signedIn?(residence?.place_label||residence?.campus||residence?.city||"Student accommodation"):(residence?.canonical_city||residence?.city||residence?.province||"South Africa");
   const amenities = Array.isArray(residence?.amenities) ? residence.amenities : [];
   const roomTypes = Array.isArray(residence?.room_types) && residence.room_types.length
     ? residence.room_types
@@ -147,20 +151,20 @@ const ResidenceDetail = () => {
       try {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(routeKey);
         const primary = isUuid
-          ? await supabase.from("residences").select("*").eq("id", routeKey).maybeSingle()
-          : await supabase.from("residences").select("*").eq("slug", routeKey).maybeSingle();
+          ? await (supabase as any).from(signedIn?"residences":GUEST_RESIDENCE_VIEW).select("*").eq("id", routeKey).maybeSingle()
+          : await (supabase as any).from(signedIn?"residences":GUEST_RESIDENCE_VIEW).select("*").eq("slug", routeKey).maybeSingle();
         let row = primary.data as any;
         if (!row) {
           const fallback = isUuid
-            ? await supabase.from("residences").select("*").eq("slug", routeKey).maybeSingle()
-            : await supabase.from("residences").select("*").eq("id", routeKey).maybeSingle();
+            ? await (supabase as any).from(signedIn?"residences":GUEST_RESIDENCE_VIEW).select("*").eq("slug", routeKey).maybeSingle()
+            : await (supabase as any).from(signedIn?"residences":GUEST_RESIDENCE_VIEW).select("*").eq("id", routeKey).maybeSingle();
           row = fallback.data as any;
         }
         if(!row && !isUuid){
           const {data: alias}=await (supabase as any).from("residence_slug_aliases")
            .select("residence_id").eq("old_slug",routeKey.toLowerCase()).maybeSingle();
           if(alias?.residence_id){
-           const canonical=await supabase.from("residences").select("*").eq("id",alias.residence_id).maybeSingle();
+           const canonical=await (supabase as any).from(signedIn?"residences":GUEST_RESIDENCE_VIEW).select("*").eq("id",alias.residence_id).maybeSingle();
            row=canonical.data as any;
           }
         }
@@ -174,7 +178,7 @@ const ResidenceDetail = () => {
         const [pricingResult, relatedResult, reviewResult] = await Promise.all([
           (supabase as any).from("residence_room_pricing_public_v").select("*").eq("residence_id", row.id).order("academic_year", { ascending: false }).order("name"),
           // Avoid recursive legacy/delta type expansion for the full branding row.
-          (supabase as any).from("residences").select("*").eq("campus", String(row.campus || "")).neq("id", String(row.id)).eq("is_visible", true).limit(4),
+          (supabase as any).from(signedIn?"residences":GUEST_RESIDENCE_VIEW).select("*").eq("campus", String(row.campus || "")).neq("id", String(row.id)).eq("is_visible", true).limit(4),
           (supabase as any).rpc("reskonnect_public_residence_review_excerpts",{p_residence_id:row.id}),
         ]);
         setRoomPrices(pricingResult.data || []);
@@ -190,7 +194,7 @@ const ResidenceDetail = () => {
       }
     };
     void load();
-  }, [routeKey, loadAttempt, navigate]);
+  }, [routeKey, loadAttempt, navigate,signedIn]);
 
   useEffect(() => {
     if (!user || !residenceId) return setHasApplied(false);
@@ -336,7 +340,7 @@ const ResidenceDetail = () => {
       image: images,
       address: {
         "@type": "PostalAddress",
-        ...(hasVerifiedLocation(residence) && residence.address ? { streetAddress: residence.address } : {}),
+        // Public search metadata never publishes a street address.
         ...(residence.city ? { addressLocality: residence.city } : {}),
         ...(residence.province ? { addressRegion: residence.province } : {}),
         addressCountry: "ZA",
@@ -422,7 +426,7 @@ const ResidenceDetail = () => {
                   <Button type="button" variant="secondary" onClick={()=>document.getElementById("residence-journey")?.scrollIntoView({behavior:"smooth",block:"start"})}><CalendarDays className="mr-2 h-4 w-4"/>Request viewing</Button>
                    <WhatsAppButton phone={RESKONNECT_WHATSAPP} residenceName={residence.name} variant="full" />
                   <FavoriteButton residenceId={residence.id} />
-                  <ShareButton title={`${residence.name} - Student Accommodation`} text={`View ${residence.name} on ResKonnect. ${residence.address || locationLabel}`} imageUrl={schemaImage} variant="icon" />
+                  <ShareButton title={`${residence.name} - Student Accommodation`} text={`View ${residence.name} on ResKonnect. ${residence.city || residence.province || "South Africa"}`} imageUrl={schemaImage} variant="icon" />
                 </div>
               </div>
 
@@ -442,14 +446,14 @@ const ResidenceDetail = () => {
             <div className="min-w-0 space-y-5">
               {isPublishedPromotionCurrent(residence) && <Card className="overflow-hidden border-[#E09008]/30 bg-[#E09008]/[0.06]"><CardContent className="p-5"><div className="flex items-start gap-3"><Sparkles className="mt-1 h-5 w-5 shrink-0 text-[#E09008]" /><div><p className="font-black">{residence.promo_title || "Residence promotion"}</p><p className="mt-1 text-sm text-muted-foreground">{residence.promo_description || "A promotional accommodation offer is currently available."}</p>{residence.promo_room_type && <Badge variant="outline" className="mt-3">{residence.promo_room_type}</Badge>}</div></div></CardContent></Card>}
 
-              <Card className="rk-neo-panel"><CardContent className="p-5 sm:p-6"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-[#E09008]">About this residence</p><h2 className="mt-1 text-2xl font-black">Living details</h2></div><TrustScore verificationLevel={residence.verification_level || "basic"} averageRating={averageRating} reviewCount={currentReview?.count||0} /></div><p className="mt-4 text-sm leading-7 text-muted-foreground">{residence.description || "Property information is being completed by the residence through the ResKonnect Property OS."}</p><div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Info icon={MapPin} label="Location" value={residence.address || locationLabel} /><Info icon={Users} label="Available spots" value={capacity > 0 ? `${available} / ${capacity}` : `${available}`} /><Info icon={BedDouble} label="Room types" value={roomTypes.length ? roomTypes.join(", ") : "Contact ResKonnect"} /><Info icon={Clock3} label="Distance" value={residence.distance_from_campus || "Map available"} /></div></CardContent></Card>
+              <Card className="rk-neo-panel"><CardContent className="p-5 sm:p-6"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-[#E09008]">About this residence</p><h2 className="mt-1 text-2xl font-black">Living details</h2></div><TrustScore verificationLevel={residence.verification_level || "basic"} averageRating={averageRating} reviewCount={currentReview?.count||0} /></div><p className="mt-4 text-sm leading-7 text-muted-foreground">{residence.description || "Property information is being completed by the residence through the ResKonnect Property OS."}</p><div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Info icon={MapPin} label="Location" value={signedIn?residence.address||locationLabel:`${locationLabel} · Login to see the full address`} /><Info icon={Users} label="Available spots" value={capacity > 0 ? `${available} / ${capacity}` : `${available}`} /><Info icon={BedDouble} label="Room types" value={roomTypes.length ? roomTypes.join(", ") : "Contact ResKonnect"} /><Info icon={Clock3} label="Distance" value={signedIn?residence.distance_from_campus||"Map available":"Login to see the full address"} /></div></CardContent></Card>
 
               <ResidenceJourneyPanel residenceId={residence.id} residenceName={residence.name}/>
-               {roomPrices.length > 0 && <Card><CardContent className="p-5 sm:p-6"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-[#E09008]">Room-level pricing</p><h2 className="mt-1 text-2xl font-black">Choose the right room</h2><p className="mt-1 text-sm text-muted-foreground">Private and NSFAS-funded prices are stored separately and are never assumed to be equal.</p></div><div className="mt-5 grid gap-3 md:grid-cols-2">{roomPrices.map((room) => <div key={room.id} className="rounded-2xl border p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-black">{room.name}</p><p className="mt-1 text-xs text-muted-foreground">{room.academic_year || 2027} pricing · {room.available_beds ?? 0} bed(s) available</p></div>{room.price_verified_at && <Badge variant="outline" className="border-emerald-500/30 text-emerald-700">Verified</Badge>}</div><div className="mt-4 grid grid-cols-2 gap-2"><PriceTile label="Private" value={money(room.promo_price || room.private_price) || "Not listed"} /><PriceTile label="NSFAS" value={money(room.nsfas_price) || "Funded rate separate"} /></div>{(room.deposit || room.admin_fee || room.reservation_fee) && <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs"><MiniFee label="Deposit" value={money(room.deposit)} /><MiniFee label="Admin" value={money(room.admin_fee)} /><MiniFee label="Reserve" value={money(room.reservation_fee)} /></div>}{room.description && <p className="mt-3 text-xs leading-5 text-muted-foreground">{room.description}</p>}</div>)}</div></CardContent></Card>}
+               {roomPrices.length > 0 && <Card><CardContent className="p-5 sm:p-6"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-[#E09008]">Room-level pricing</p><h2 className="mt-1 text-2xl font-black">Choose the right room</h2><p className="mt-1 text-sm text-muted-foreground">Private and NSFAS-funded prices are stored separately and are never assumed to be equal.</p></div><div className="mt-5 grid gap-3 md:grid-cols-2">{roomPrices.map((room) => <div key={room.id} className="rounded-2xl border p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-black">{room.name}</p><p className="mt-1 text-xs text-muted-foreground">{room.academic_year || 2027} pricing · {room.available_beds ?? 0} bed(s) available</p></div>{room.price_verified_at && <Badge variant="outline" className="border-emerald-500/30 text-emerald-700">Verified</Badge>}</div><div className="mt-4 grid grid-cols-2 gap-2"><PriceTile label="Private" value={money(room.promo_price || room.private_price) || "Not listed"} /><PriceTile label="NSFAS" value={money(room.nsfas_price) || "Funded rate separate"} /></div>{(room.deposit || room.admin_fee || room.reservation_fee) && <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs"><MiniFee label="Deposit" value={money(room.deposit)} /><MiniFee label="Admin" value={money(room.admin_fee)} /><MiniFee label="Reserve" value={money(room.reservation_fee)} /></div>}{signedIn && room.description && <p className="mt-3 text-xs leading-5 text-muted-foreground">{room.description}</p>}</div>)}</div></CardContent></Card>}
 
               <Card><CardContent className="p-5 sm:p-6"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-[#E09008]">What you get</p><h2 className="mt-1 text-2xl font-black">Amenities</h2></div>{amenities.length ? <div className="mt-5 grid gap-2 sm:grid-cols-2 md:grid-cols-3">{amenities.map((amenity: string) => <div key={amenity} className="flex items-center gap-2 rounded-xl border bg-muted/20 px-3 py-3 text-sm font-semibold"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />{amenity}</div>)}</div> : <p className="mt-4 text-sm text-muted-foreground">Amenities are being completed by the residence.</p>}</CardContent></Card>
 
-              <Card><CardContent className="p-5 sm:p-6"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-[#E09008]">Location</p><h2 className="mt-1 text-2xl font-black">Find the residence</h2></div><div className="mt-4"><ResidenceMapPreview name={residence.name} address={residence.address} latitude={residence.latitude} longitude={residence.longitude} compact={false} /></div></CardContent></Card>
+              <Card><CardContent className="p-5 sm:p-6"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-[#E09008]">Location</p><h2 className="mt-1 text-2xl font-black">Find the residence</h2></div><div className="mt-4">{signedIn?<ResidenceMapPreview name={residence.name} address={residence.address} latitude={residence.latitude} longitude={residence.longitude} compact={false} />:<LockedResidenceMap compact={false}/>}</div></CardContent></Card>
 
               {(reviews.length>0||!!user)&&<Card><CardContent className="p-5 sm:p-6"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-[#E09008]">Student experience</p><h2 className="mt-1 text-2xl font-black">Reviews</h2></div>{user && <Button variant="outline" onClick={() => setShowReview(!showReview)}>Write a review</Button>}</div>{showReview && user && <div className="mt-5"><ReviewForm residenceId={residence.id} onSuccess={() => { setShowReview(false); setLoadAttempt(v=>v+1);livingSignals.refresh(); }} onCancel={() => setShowReview(false)} /></div>}<div className="mt-5 space-y-3">{reviews.length?reviews.map((review,index)=><article key={index} className="rounded-2xl border border-[#e6e9ee] bg-[#fbfaf7] p-4">
  <div className="flex flex-wrap items-center gap-2 text-sm">

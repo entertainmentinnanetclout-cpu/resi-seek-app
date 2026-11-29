@@ -28,7 +28,7 @@ test("Landing 3D preview loads real geographic imagery, not re-exported 2D anima
   "range:2800",
   "Marker3DInteractiveElement",
   'from("resmap_map_config")',
-  'from("residences")',
+  'from("reskonnect_public_catalog_v")',
   'eq("is_visible",true)',
   "setEngine(\"photorealistic\")",
   "setEngine(\"vector\")",

@@ -79,7 +79,7 @@ ${applications.map((app: any) => `- ${app.residences?.name || "Unknown"}: ${app.
 
     // Fetch some relevant residences
     const { data: residences } = await supabase
-      .from("residences")
+      .from("reskonnect_public_catalog_v")
       .select("name, campus, price, room_type, available_spots, amenities")
       .gt("available_spots", 0)
       .order("created_at", { ascending: false })

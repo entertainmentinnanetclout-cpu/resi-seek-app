@@ -167,7 +167,7 @@ export function lodgingBusinessSchema(residence: ResidenceLike) {
   if (residence.address) {
     schema.address = {
       "@type": "PostalAddress",
-      streetAddress: residence.address,
+      // Exact address must not be emitted into public structured data.
       addressRegion: residence.province || undefined,
       addressCountry: "ZA",
     };

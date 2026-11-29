@@ -51,7 +51,7 @@ const MatchingResidencesPreview = ({ onRequestHelp, onBack }: MatchingResidences
 
       const base = () => {
         // The bounded selected columns are checked at runtime; avoid recursive generated query typing.
-        let q = (supabase as any).from("residences").select(columns);
+        let q = (supabase as any).from("reskonnect_public_catalog_v").select(columns);
         if (patch.audience === "tvet") q = q.eq("accepts_tvet", true);
         if (patch.audience === "university") q = q.eq("accepts_university", true);
         if (patch.privatePayingOnly || patch.audience === "private") q = q.eq("accepts_private", true);

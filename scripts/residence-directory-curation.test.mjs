@@ -40,14 +40,14 @@ test("all published properties remain name-searchable, direct-link accessible an
  assert.match(finder,/const directoryMatches=filteredResidences\.filter\(isDirectoryOnlyResidence\)/);
  assert.match(finder,/directoryResults\.slice\(0,directoryCount\)/);
  assert.match(finder,/Searchable A–Z|Full searchable A–Z residence directory/);
- assert.match(hook,/\.from\('residences'\)\.select\('\*'\)\.eq\('is_visible', true\)/);
+ assert.ok(hook.includes("signedIn?\'residences\':GUEST_RESIDENCE_VIEW"));
  assert.match(detail,/noIndex=\{residence\.is_visible === false\}/);
- assert.match(directory,/\.from\("residences"\)/);
+ assert.match(directory,/\.from\("reskonnect_public_catalog_v"\)/);
  assert.match(directory,/\.eq\("is_visible",true\)/);
  assert.match(directory,/\/find-my-res\/\$\{encodeURIComponent\(residence\.slug\|\|residence\.id\)\}/);
  assert.match(app,/path="\/directory\/residences"/);
  assert.match(sitemap,/"\/directory\/residences"/);
- assert.match(sitemap,/residences\?select=slug,updated_at&is_visible=eq\.true/);
+ assert.match(sitemap,/reskonnect_public_catalog_v\?select=slug,updated_at&is_visible=eq\.true/);
  assert.match(prerender,/"\/directory\/residences"/);
 });
 

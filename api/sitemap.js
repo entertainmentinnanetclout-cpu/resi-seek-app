@@ -170,7 +170,7 @@ async function rowsFor(type) {
   }
   if (type === "residences") {
     const rows = await rest(
-      "residences?select=slug,updated_at&is_visible=eq.true&slug=not.is.null&order=updated_at.desc&limit=5000",
+      "reskonnect_public_catalog_v?select=slug,updated_at&is_visible=eq.true&slug=not.is.null&order=updated_at.desc&limit=5000",
     );
     return rows
       .filter((row) => row.slug)

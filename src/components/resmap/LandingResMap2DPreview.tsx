@@ -77,7 +77,7 @@ export default function LandingResMap2DPreview() {
     let active = true;
     (async () => {
       const { data } = await (supabase as any)
-        .from("residences")
+        .from("reskonnect_public_catalog_v")
         .select("id,name,latitude,longitude")
         .eq("is_visible", true)
         .limit(120);

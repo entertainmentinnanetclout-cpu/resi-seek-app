@@ -170,7 +170,7 @@ async function api(route) {
     }
     return json(route,accept.includes("object") ? profile : [profile]);
   }
-  if (path.includes("/rest/v1/residences")) {
+  if ((path.includes("/rest/v1/residences") || path.includes("/rest/v1/reskonnect_public_catalog_v"))) {
     if (failure.residencesOnce) { failure.residencesOnce=false; return json(route,{message:"fixture residence outage"},503); }
     if (failure.applicationDetailsOnce) { failure.applicationDetailsOnce=false; return json(route,{message:"fixture application residence outage"},503); }
     return json(route,accept.includes("object") ? residence : [residence]);
