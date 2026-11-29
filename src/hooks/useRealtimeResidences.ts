@@ -1,15 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import {useAuth} from '@/contexts/AuthContext';
+import {GUEST_RESIDENCE_VIEW,guestResidence} from '@/lib/residenceGuestPrivacy';
 
 // A WebView can resume with a stale network connection. A request must never
 // leave Find My Res on a permanent skeleton, even if the network never replies.
 const RESIDENCE_REQUEST_TIMEOUT_MS = 12_000;
 // Versioned after adding discovery placement metadata; offline fallback must
 // not resurrect pre-curation records with missing directory-only overrides.
-const RESIDENCE_CACHE_KEY = 'rk_public_residences_cache_v3';
+const RESIDENCE_CACHE_KEY = 'rk_public_residences_cache_v4';
 const RESIDENCE_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export const useRealtimeResidences = () => {
+  const {user}=useAuth();
+  const signedIn=!!user&&!user.is_anonymous;
   const [residences, setResidences] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +39,7 @@ export const useRealtimeResidences = () => {
         }
         const db = supabase as any;
         const [residenceResult, roomPricingResult, inventoryResult, readinessResult] = await Promise.all([
-          db.from('residences').select('*').eq('is_visible', true).abortSignal(controller.signal),
+          db.from(signedIn?'residences':GUEST_RESIDENCE_VIEW).select('*').eq('is_visible', true).abortSignal(controller.signal),
           db.from('residence_room_types').select('*').eq('is_active', true).abortSignal(controller.signal),
           db.from('reskonnect_discovery_inventory_v').select('residence_id,visible_available_beds,visible_private_price,availability_source,room_type_count').abortSignal(controller.signal),
           db.from('reskonnect_marketplace_readiness_v').select('residence_id,readiness_score,marketplace_review_ready,has_photo_reference,has_verified_private_price,has_verified_location,readiness_gaps').abortSignal(controller.signal),
@@ -73,7 +77,7 @@ export const useRealtimeResidences = () => {
         if (active && requestRevision === revision) {
           setResidences(merged);
           try {
-            localStorage.setItem(RESIDENCE_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), rows: merged.slice(0, 500) }));
+            localStorage.setItem(RESIDENCE_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), rows: merged.slice(0, 500).map(guestResidence) }));
           } catch {}
         }
       } catch (err: unknown) {
@@ -85,7 +89,7 @@ export const useRealtimeResidences = () => {
           try {
             const cached = JSON.parse(localStorage.getItem(RESIDENCE_CACHE_KEY) || "null");
             if (cached && Array.isArray(cached.rows) && Date.now() - Number(cached.savedAt || 0) <= RESIDENCE_CACHE_MAX_AGE_MS) {
-              setResidences(cached.rows);
+              setResidences(cached.rows.map(guestResidence));
               setError('Showing recently cached accommodation while live data reconnects.');
               recovered = true;
             }
@@ -100,6 +104,7 @@ export const useRealtimeResidences = () => {
       }
     };
 
+    try{localStorage.removeItem('rk_public_residences_cache_v3');}catch{}
     void fetchResidences();
     // A large residence update can generate a burst of realtime events. Coalesce
     // these to one refresh, and abort the previous request if another starts.
@@ -122,8 +127,9 @@ export const useRealtimeResidences = () => {
       window.removeEventListener("rk-reconnected", onReconnect);
       void supabase.removeChannel(channel);
     };
-  }, [refreshKey]);
+  }, [refreshKey,signedIn]);
 
   const refresh = () => setRefreshKey((value) => value + 1);
-  return { residences, loading, error, refresh };
+  const safeResidences=useMemo(()=>signedIn?residences:residences.map(guestResidence),[signedIn,residences]);
+  return { residences:safeResidences, loading, error, refresh };
 };
