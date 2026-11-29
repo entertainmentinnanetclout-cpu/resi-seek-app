@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import {readAllPages} from "@/lib/studentCare";
 import ResidenceFillVisualTabs from "@/components/admin/ResidenceFillVisualTabs";
 
 type Reservation = {
@@ -69,17 +70,19 @@ export const AdminReservations2027Content = () => {
 
   const load = useCallback(async () => {
     setLoading(true);
-    let request = db
+    const request = () => {
+    let q = db
       .from("accommodation_reservations_admin_v")
       .select("*")
       .eq("academic_year", academicYear)
-      .order("created_at", { ascending: false });
-    if (cycle !== "all") request = request.eq("academic_cycle", cycle);
-    if (period !== "all") request = request.eq("academic_period", Number(period));
-    if (studyLevel !== "all") request = request.eq("study_level", studyLevel);
-    const { data, error } = await request;
-    if (error) toast.error(error.message || "Could not load academic reservations");
-    const next = (data || []) as Reservation[];
+      .order("created_at", { ascending: false }).order("id");
+    if (cycle !== "all") q = q.eq("academic_cycle", cycle);
+    if (period !== "all") q = q.eq("academic_period", Number(period));
+    if (studyLevel !== "all") q = q.eq("study_level", studyLevel);
+    return q;
+    };
+    let next:Reservation[];
+    try{next=await readAllPages(request) as Reservation[];}catch(e){toast.error(e instanceof Error?e.message:"Could not load academic reservations");setLoading(false);return;}
     setRows(next);
     setNotes(Object.fromEntries(next.map((x) => [x.id, x.admin_notes || ""])));
     setLoading(false);
