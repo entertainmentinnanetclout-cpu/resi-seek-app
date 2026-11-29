@@ -38,7 +38,6 @@ const CampusLanding: React.FC = () => {
         name: residence.name,
         address: {
           "@type": "PostalAddress",
-          streetAddress: residence.address,
           addressLocality: "Pretoria",
           addressRegion: "Gauteng",
           addressCountry: "ZA",
@@ -126,7 +125,7 @@ const CampusLanding: React.FC = () => {
                     </div>
                     <div className="flex items-center text-sm text-muted-foreground mb-2">
                       <MapPin className="w-4 h-4 mr-2 flex-shrink-0" />
-                      <span>{residence.address}</span>
+                      <span>{residence.address} · Login to see the full address</span>
                     </div>
                     <div className="flex items-center text-sm text-muted-foreground mb-4">
                       <Bed className="w-4 h-4 mr-2" />
