@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { residenceMatchesCampus, type InstitutionTypeKey } from "@/constants/institutionOptions";
+import { residenceMatchesCampus, exactCampusSearch, type InstitutionTypeKey } from "@/constants/institutionOptions";
 import {residenceMatchesHousingSearch} from "@/lib/resmap/housingSearchIntent";
 import { captureLunaDemandEvent } from "@/lib/lunaGrowth";
 import { publicPrivateMonthlyRent, hasVerifiedPrivateRent, hasPropertyPhotoReference, reportedCampusDistanceKm } from "@/lib/residenceListingEvidence";
@@ -217,7 +217,7 @@ export function useResidenceFilters(residences: any[]) {
 
     // Home search and Find My Res use the same grounded matcher.
     // Supports split location terms, landlord address, real room attributes and safe budget terms.
-    if(filters.searchQuery.trim())filtered=filtered.filter(r=>residenceMatchesHousingSearch(r,filters.searchQuery));
+    if(filters.searchQuery.trim()){const type=filters.institutionType??(filters.audience==="tvet"?"tvet":filters.audience==="university"?"university":filters.audience==="private"?"other":undefined);const campus=exactCampusSearch(filters.searchQuery,type);filtered=filtered.filter(r=>campus?residenceMatchesCampus(r,campus.value,type):residenceMatchesHousingSearch(r,filters.searchQuery));}
 
     // Campus (fuzzy: backend labels drift, e.g. "Pretoria West (Main Campus)")
     if (filters.campus && filters.campus !== "all") {
