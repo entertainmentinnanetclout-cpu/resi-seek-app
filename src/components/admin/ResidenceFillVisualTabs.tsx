@@ -408,7 +408,7 @@ export default function ResidenceFillVisualTabs({
             <TabsTrigger value="all">All {rows.length}</TabsTrigger>
             <TabsTrigger value="attention">85%+ {rows.filter((r) => (metricPct(r,metric)??-1)>=85).length}</TabsTrigger>
             <TabsTrigger value="full">100%+ {rows.filter((r) => occupancyBucket(metricPct(r,metric)) === "full").length}</TabsTrigger>
-            <TabsTrigger value="filling">50–&lt;85% {rows.filter((r) => occupancyBucket(metricPct(r,metric)) === "filling").length}</TabsTrigger>
+            <TabsTrigger value="filling">50–84.99% {rows.filter((r) => occupancyBucket(metricPct(r,metric)) === "filling").length}</TabsTrigger>
             <TabsTrigger value="available">Below 50% {rows.filter((r) => occupancyBucket(metricPct(r,metric)) === "available").length}</TabsTrigger>
             <TabsTrigger value="unknown">Unknown {rows.filter((r) => metricPct(r,metric) === null).length}</TabsTrigger>
           </TabsList>
