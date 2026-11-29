@@ -177,12 +177,12 @@ export default function ResidenceFillVisualTabs({
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const { data } = await db
+      const { data, error } = await db
         .from("residence_academic_inventory")
         .select("residence_id,capacity,reported_available_beds,blocked_beds,inventory_status,residences(name,campus)")
         .eq("academic_year", academicYear)
         .order("residence_id");
-      if (active) setInventory((data || []) as AcademicInventory[]);
+      if (active) setInventory(error ? [] : (data || []) as AcademicInventory[]);
     };
     void load();
 
@@ -340,7 +340,7 @@ export default function ResidenceFillVisualTabs({
                 <h3 className="text-lg font-black">{academicYear} residence fill command view</h3>
               </div>
               <p className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">
-                Percentages use usable beds (capacity minus blocked beds) for {academicYear}. Active {activityLabel} count distinct students per residence within the selected academic scope; demand can exceed 100%. Only confirmed / approved cases count as secured; reported occupancy is separate and unknown without reported open beds.
+                Occupancy uses only the reported academic inventory. Percentages use usable beds (capacity minus blocked beds) for {academicYear}. Active {activityLabel} count distinct students per residence within the selected academic scope; demand can exceed 100%. Only confirmed / approved cases count as secured; reported occupancy is separate and unknown without reported open beds.
               </p>
             </div>
             <div className="relative w-full xl:w-72">
@@ -438,7 +438,7 @@ export default function ResidenceFillVisualTabs({
                               <p className="truncate font-black">{row.name}</p>
                               <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{row.campus || "Campus not set"} · {row.inventoryStatus}</p>
                             </div>
-                            <Badge variant="outline" className={`shrink-0 ${bucketBadgeClass[displayedBucket]}`}>{metricPct(row,metric)===null?"Unknown":formatPct(metricPct(row,metric))}</Badge>
+                            <Badge variant="outline" className={`shrink-0 ${bucketBadgeClass[displayedBucket]}`} title={bucketLabel[displayedBucket]}>{metricPct(row,metric)===null?"Unknown":formatPct(metricPct(row,metric))}</Badge>
                           </div>
 
                           {row.fillPct === null ? (
