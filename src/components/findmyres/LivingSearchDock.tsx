@@ -25,7 +25,7 @@ export default function LivingSearchDock({compact=false}:{compact?:boolean}){
  };
  return <section aria-label="Find accommodation fast" className="relative z-10 bg-[#f8fafc] py-5 sm:py-7">
   <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-   <div className="rounded-[24px] border border-[#dce4f0] bg-white p-4 shadow-[0_16px_42px_rgba(29,37,53,.09)] sm:p-5">
+   <div className="rounded-[24px] border border-[#dce4f0] bg-gradient-to-br from-white via-[#f8fafc] to-[#e8f0fc] p-4 shadow-[0_16px_42px_rgba(29,37,53,.09)] sm:p-5">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
      <p className="inline-flex items-center gap-1.5 text-sm font-black text-[#132848]"><MapPin className="h-4 w-4 text-[#2563eb]"/>Search student living with ResKonnect.</p>
      <p className="text-xs text-[#7c8794]">Find accommodation by campus, area or residence</p>
