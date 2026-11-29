@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Building2, MapPinned, Search, Sparkles, WandSparkles } from "lucide-react";
+import { Building2, MapPinned, Search, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -58,8 +58,6 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
         <div className="mb-6 text-center">
           <div className="mb-3 flex flex-wrap justify-center gap-2">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#f7d28c]/40 bg-[#f7d28c]/15 px-3.5 py-1.5 text-xs font-black text-[#ffdfa4]"><Building2 className="h-3.5 w-3.5" />ResKonnect Living</span>
-            <button type="button" onClick={() => navigateOverlay("discovery")} className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-black text-white transition hover:bg-white/20"><WandSparkles className="h-3.5 w-3.5" />Smart matching</button>
-            <button type="button" onClick={() => navigateOverlay("map")} className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-black text-white transition hover:bg-white/20"><MapPinned className="h-3.5 w-3.5" />Map & 3D tools</button>
           </div>
           <h1 className="mb-2 text-4xl font-black tracking-tight text-white sm:text-5xl">Find accommodation <span className="text-[#f5b32f]">by campus.</span></h1>
           <p className="mx-auto mt-3 max-w-3xl text-sm leading-7 text-white/80 sm:text-base">Choose your campus or city, compare student accommodation and filter by budget, funding and room type.</p>
@@ -89,7 +87,7 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
           {filters.nsfasOnly && <p className="text-xs leading-5 text-muted-foreground">This filter uses funding/accreditation context in listing data. It does not by itself prove current official accreditation; verify the status shown on the residence or NSFAS status page.</p>}
           <div className="flex flex-col gap-3 border-t border-border/50 pt-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">{resultCount}</span> of {totalCount} residences{resultCount === 0 && totalCount > 0 ? " · Try another campus or clear filters" : ""}</p>
-            <div className="grid grid-cols-2 gap-2 sm:flex"><Button type="button" onClick={() => navigateOverlay("discovery")} variant="outline" className="h-10 rounded-full px-4"><Sparkles className="mr-2 h-4 w-4 text-[#f5b32f]" />Smart Finder</Button><Button type="button" onClick={() => navigateOverlay("map")} className="h-10 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] px-5 text-white shadow-lg"><MapPinned className="mr-2 h-4 w-4" />Map & 3D</Button></div>
+            <div className="grid grid-cols-2 gap-2 sm:flex"><Button type="button" onClick={() => navigateOverlay("discovery")} variant="outline" className="rk-clay-action h-10 rounded-full px-4"><Sparkles className="mr-2 h-4 w-4 text-[#f5b32f]" />AI Finder</Button><Button type="button" onClick={() => navigateOverlay("map")} className="h-10 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] px-5 text-white shadow-lg"><MapPinned className="mr-2 h-4 w-4" />Map & 3D</Button></div>
           </div>
         </div>
       </div>
