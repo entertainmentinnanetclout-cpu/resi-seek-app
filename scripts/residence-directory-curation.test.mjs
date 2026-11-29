@@ -42,7 +42,7 @@ test("all published properties remain name-searchable, direct-link accessible an
  assert.match(finder,/Searchable A–Z|Full searchable A–Z residence directory/);
  assert.ok(hook.includes("signedIn?\'residences\':GUEST_RESIDENCE_VIEW"));
  assert.match(detail,/noIndex=\{residence\.is_visible === false\}/);
- assert.match(directory,/\.from\("reskonnect_public_catalog_v"\)/);
+ assert.match(directory,/useRealtimeResidences\(\)/);
  assert.match(directory,/\.eq\("is_visible",true\)/);
  assert.match(directory,/\/find-my-res\/\$\{encodeURIComponent\(residence\.slug\|\|residence\.id\)\}/);
  assert.match(app,/path="\/directory\/residences"/);
