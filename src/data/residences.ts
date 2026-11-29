@@ -2,7 +2,7 @@ export const residences = [
   {
     id: 'west-end-residency',
     name: 'West End Residency',
-    address: '11 President Steyn Street, Pretoria West',
+    address: 'Pretoria West',
     province: 'Gauteng',
     campus: 'TUT Pretoria West',
     bedCount: 150,
@@ -11,7 +11,7 @@ export const residences = [
   {
     id: 'study-haven',
     name: 'Study Haven',
-    address: '29 Carl Street, Pretoria West',
+    address: 'Pretoria West',
     province: 'Gauteng',
     campus: 'TUT Pretoria West',
     bedCount: 200,
@@ -20,7 +20,7 @@ export const residences = [
   {
     id: 'ekhaya-junction',
     name: 'Ekhaya Junction',
-    address: '41 Justice Mahomed Street, Sunnyside',
+    address: 'Sunnyside',
     province: 'Gauteng',
     campus: 'TUT Arcadia',
     bedCount: 300,
@@ -29,7 +29,7 @@ export const residences = [
   {
     id: 'campus-lodge',
     name: 'Campus Lodge',
-    address: '115 Walker Street, Sunnyside',
+    address: 'Sunnyside',
     province: 'Gauteng',
     campus: 'TUT Arcadia',
     bedCount: 120,
@@ -38,7 +38,7 @@ export const residences = [
   {
     id: 'future-heights',
     name: 'Future Heights',
-    address: '28 Klapper Street, Danville',
+    address: 'Danville',
     province: 'Gauteng',
     campus: 'TUT Pretoria West',
     bedCount: 250,
@@ -47,7 +47,7 @@ export const residences = [
   {
     id: 'urban-hub',
     name: 'Urban Hub',
-    address: '44 Van der Hoff Road, Pretoria West',
+    address: 'Pretoria West',
     province: 'Gauteng',
     campus: 'TUT Pretoria West',
     bedCount: 180,
