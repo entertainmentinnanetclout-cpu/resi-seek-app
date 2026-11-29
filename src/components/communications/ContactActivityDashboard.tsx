@@ -6,7 +6,7 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {ScrollArea} from "@/components/ui/scroll-area";
 
-type CaseKind="application"|"reservation"|"housing_lead"|"support_enquiry";
+type CaseKind="application"|"reservation"|"housing_lead"|"support_enquiry"|"single_room";
 type Event={id:string;source:string;channel:"email"|"whatsapp"|"status";state:string;at:string};
 type Contact={
  key:string;student_name:string;property:string;status:string;

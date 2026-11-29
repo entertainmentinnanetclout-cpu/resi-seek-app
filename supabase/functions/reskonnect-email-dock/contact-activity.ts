@@ -63,7 +63,7 @@ export async function contactActivity(s:EmailSession,input:any){
     source.startsWith("provider_")?"contact":row.target_kind;
    const id=source==="application_status"?row.application_id:
     source.startsWith("provider_")?row.contact_id:row.target_id;
-   if(!id||(!["application","reservation","housing_lead","support_enquiry","contact"].includes(kind)))continue;
+   if(!id||(!["application","reservation","housing_lead","support_enquiry","single_room","contact"].includes(kind)))continue;
    const state=source==="premium_email"?String(row.delivery_status):
     source==="manual_whatsapp"?String(row.status):
     channel==="status"?String(row.new_status):
@@ -81,13 +81,13 @@ export async function contactActivity(s:EmailSession,input:any){
  const contactsById=new Map<string,any>(contacts.map(c=>[c.id,c]));
  const linkUserIds=[...new Set(contacts.map(c=>c.profile_user_id).filter(validUuid))] as string[];
  const directByKind=new Map<Kind,any[]>();
- for(const kind of ["application","reservation","housing_lead","support_enquiry"] as Kind[]){
+ for(const kind of ["application","reservation","housing_lead","support_enquiry","single_room"] as Kind[]){
   const ids=[...new Set(events.filter(e=>e.target_kind===kind).map(e=>e.target_id))];
   directByKind.set(kind,await batch(db,tables[kind],"id",ids,
    kind==="application"?"id,user_id,residence_id,status,created_at":
    kind==="reservation"?"id,user_id,residence_id,status,applicant_name,created_at":
    kind==="housing_lead"?"id,user_id,residence_id,stage,contact_name,created_at":
-   "id,user_id,status,full_name,consent_to_be_contacted,created_at"));
+   kind==="single_room"?"id,user_id,matched_residence_id,status,full_name,created_at":"id,user_id,status,full_name,consent_to_be_contacted,created_at"));
  }
  const [linkedApps,linkedReservations]=await Promise.all([
   batch(db,"applications","user_id",linkUserIds,"id,user_id,residence_id,status,created_at"),
@@ -103,7 +103,7 @@ export async function contactActivity(s:EmailSession,input:any){
  }
  const direct=new Map<string,any>();
  for(const [kind,rows] of directByKind){
-  for(const row of rows)direct.set(kind+":"+recordKey(row,kind),row);
+  for(const row of rows)direct.set(kind+":"+recordKey(row,kind),kind==="single_room"?{...row,residence_id:row.matched_residence_id}:row);
  }
  const userIds=[...new Set([
   ...[...direct.values()].map(x=>x.user_id),

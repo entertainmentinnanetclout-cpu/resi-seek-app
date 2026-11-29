@@ -2,9 +2,9 @@
  * ResKonnect case-aware email intelligence. Deterministic, reviewable rules:
  * document uploads do NOT constitute an acceptance/rejection decision.
  */
-export type Kind = "application"|"reservation"|"housing_lead"|"support_enquiry";
+export type Kind = "application"|"reservation"|"housing_lead"|"support_enquiry"|"single_room";
 export type TemplateKey = "smart"|"acknowledgement"|"documents_needed"|"documents_received"|"approved"|"rejected"|"conditionally_approved"|"status_update"|"feedback"|"next_steps"|"enquiry_response"|"viewing_invite"|"follow_up"|"reservation_confirmed"|"move_in_arrangements"|"triage_received"|"triage_under_review";
-export const KINDS:Kind[]=["application","reservation","housing_lead","support_enquiry"];
+export const KINDS:Kind[]=["application","reservation","housing_lead","support_enquiry","single_room"];
 export const APPLICATION_STATUSES=["submitted","under_review","documents_required","interview_scheduled","waitlisted","conditionally_approved","approved","rejected","withdrawn"];
 export const RESERVATION_STATUSES=["reserved","contacted","provisional_hold","confirmed","cancelled"];
 export const TEMPLATES:Record<Exclude<TemplateKey,"smart">,{name:string;subject:string;body:string}>={
@@ -42,7 +42,7 @@ export const TEMPLATES:Record<Exclude<TemplateKey,"smart">,{name:string;subject:
   body:"Here are your move-in arrangements for {{property}}.\n{{custom_note}}\nNext step: Check the confirmed date, check-in location and any remaining requirements with your residence."}
 };
 export const TEMPLATE_KEYS=Object.keys(TEMPLATES) as Exclude<TemplateKey,"smart">[];
-export const KIND_LABELS:Record<Kind,string>={application:"accommodation application",reservation:"accommodation reservation",housing_lead:"accommodation enquiry",support_enquiry:"support enquiry"};
+export const KIND_LABELS:Record<Kind,string>={application:"accommodation application",reservation:"accommodation reservation",housing_lead:"accommodation enquiry",support_enquiry:"support enquiry",single_room:"single-room request"};
 export type DocumentRow={type:string;status?:string|null};
 export type DocumentSignal={stage:"missing"|"incomplete"|"received"|"complete"|"not_applicable";missing:string[];uploaded:number;pendingReview:number;summary:string};
 export type CaseContext={
@@ -50,12 +50,12 @@ export type CaseContext={
   studentName:string; property:string; year:string; status:string; reviewStage?:string|null;
   email:string; documents:DocumentSignal; reference:string;
   fundingType:string|null; contactAllowed:boolean;
-  residenceImageUrl?:string|null; phoneE164?:string|null;
+  residenceImageUrl?:string|null; phoneE164?:string|null; staffResponse?:string|null;
 };
 const normal=(x:unknown)=>String(x||"").toLowerCase().replace(/[^a-z0-9]+/g,"_");
 const present=(types:string[],aliases:string[])=>types.some(x=>aliases.includes(x));
 export function documentSignal(kind:Kind,docs:DocumentRow[],funding:string|null):DocumentSignal{
-  if(kind==="housing_lead"||kind==="support_enquiry")
+  if(kind==="housing_lead"||kind==="support_enquiry"||kind==="single_room")
     return {stage:"not_applicable",missing:[],uploaded:0,pendingReview:0,summary:"Documents are not required for this correspondence"};
   const acceptedDocs=docs.filter(x=>!["rejected","deleted","invalid"].includes(normal(x.status)));
   const types=acceptedDocs.map(x=>normal(x.type));
@@ -93,6 +93,7 @@ export function smartTemplate(c:CaseContext):Exclude<TemplateKey,"smart">{
     if(status==="contacted")return "follow_up";
     return "acknowledgement";
   }
+  if(c.kind==="single_room")return "status_update";
   if(c.kind==="housing_lead")return status==="contacted"?"follow_up":"enquiry_response";
   return "enquiry_response";
 }
@@ -115,6 +116,14 @@ export function validateTemplate(value:string,max:number):boolean{
 }
 export function renderLetter(c:CaseContext,key:TemplateKey,customNote:string="",override?:{subject_template:string;body_template:string},issuer:"reskonnect"|"residence"="residence"){
  const resolved=key==="smart"?smartTemplate(c):key;
+ if(c.kind==="single_room"){
+  const placed=c.status==="placed",matched=c.status==="matched";
+  const topic=placed?"Single room placement confirmation":matched?"Single room match confirmation":"Single room request update";
+  const message=placed?"Your single-room placement has been recorded at "+clean(c.property,140)+".":matched?"A single-room option has been matched for you at "+clean(c.property,140)+". This is not yet a final placement.":"Your single-room request status is "+friendly(c.status)+". No room placement is confirmed.";
+  const step="Sign in to ResKonnect to review your request and next steps.";
+  const body="Hello "+clean(c.studentName,90)+",\n\n"+message+"\n\n"+clean(c.staffResponse,5000)+"\n\nNext step: "+step+"\n\nKind regards,\nResKonnect";
+  return {subject:"ResKonnect | "+topic+" | "+clean(c.reference,50),body,resolved_key:resolved,template_name:topic,next_step:step};
+ }
  const def=TEMPLATES[resolved];
  if(!def)throw Error("Unknown correspondence template");
  const status=friendly(c.status);

@@ -19,7 +19,7 @@ import {Tabs,TabsContent,TabsList,TabsTrigger} from "@/components/ui/tabs";
 import {Textarea} from "@/components/ui/textarea";
 import {cn} from "@/lib/utils";
 
-type Kind="application"|"reservation"|"housing_lead"|"support_enquiry";
+type Kind="application"|"reservation"|"housing_lead"|"support_enquiry"|"single_room";
 type Template="triage_received"|"triage_under_review"|"smart"|"acknowledgement"|"documents_needed"|"documents_received"|"approved"|"rejected"|"conditionally_approved"|"status_update"|"feedback"|"next_steps"|"enquiry_response"|"viewing_invite"|"follow_up"|"reservation_confirmed"|"move_in_arrangements";
 type Mode="admin"|"landlord";
 type Signal={stage:string;missing:string[];uploaded:number;pendingReview:number;summary:string};
@@ -51,7 +51,7 @@ type DeliveryCoverage={
  repeat_sent_cases:number;never_attempted_case_ids:string[];uncertain_only_case_ids:string[];failed_only_case_ids:string[];
 };
 type BulkResult={id:string;ok?:boolean;updated?:boolean;sent?:boolean;label?:string;status?:string;from?:string;to?:string;reason?:string;error?:string;subject?:string;body?:string;resolved_key?:Template;document_signal?:Signal;preview_hash?:string};
-const kindLabels:Record<Kind,string>={application:"Applications",reservation:"Reservations",housing_lead:"Housing enquiries",support_enquiry:"Support enquiries"};
+const kindLabels:Record<Kind,string>={application:"Applications",reservation:"Reservations",housing_lead:"Housing enquiries",support_enquiry:"Support enquiries",single_room:"Single Room Requests"};
 const statusOptions:Record<"application"|"reservation",string[]>={
  application:["submitted","under_review","documents_required","conditionally_approved","approved","rejected","withdrawn"],
  reservation:["reserved","contacted","provisional_hold","confirmed","cancelled"]
@@ -84,7 +84,7 @@ async function extractError(error:any):Promise<string>{
 export default function PremiumEmailDock({mode}:{mode:Mode}){
  const [params,setParams]=useSearchParams();
  const initialKind=(Object.keys(kindLabels) as Kind[]).find(k=>params.get("kind")===k) || "application";
- const [kind,setKind]=useState<Kind>(mode==="landlord"&&initialKind==="support_enquiry"?"application":initialKind);
+ const [kind,setKind]=useState<Kind>(mode==="landlord"&&["support_enquiry","single_room"].includes(initialKind)?"application":initialKind);
  const [items,setItems]=useState<CaseItem[]>([]);
  const [academicYear,setAcademicYear]=useState(initialKind==="reservation"?"2027":params.get("year")==="2027"?"2027":"2026");
  const [totalCases,setTotalCases]=useState(0);
@@ -348,6 +348,7 @@ export default function PremiumEmailDock({mode}:{mode:Mode}){
   confirmed:items.filter(x=>x.status==="confirmed").length
  }),[items]);
  const templatesForKind=useMemo(()=>{
+  if(kind==="single_room")return ["smart","status_update"] as Template[];
   const base:(Template)[]=["smart","acknowledgement","documents_needed","documents_received","status_update","feedback","next_steps","follow_up"];
   if(mode==="admin"&&(kind==="application"||kind==="reservation"))base.push("triage_received","triage_under_review");
   if(kind==="application")base.push("approved","rejected","conditionally_approved");
@@ -356,7 +357,7 @@ export default function PremiumEmailDock({mode}:{mode:Mode}){
   if(kind==="support_enquiry")base.push("enquiry_response");
   return [...new Set(base)];
  },[kind]);
- const availableStudio:Template[]=templatesForKind.filter(x=>!["smart","triage_received","triage_under_review"].includes(x));
+ const availableStudio:Template[]=kind==="single_room"?[]:templatesForKind.filter(x=>!["smart","triage_received","triage_under_review"].includes(x));
  const fixedTriage=template==="triage_received"||template==="triage_under_review";
  const fixedBulkTriage=bulkTemplate==="triage_received"||bulkTemplate==="triage_under_review";
  const selectedCount=checked.size;
@@ -651,7 +652,7 @@ export default function PremiumEmailDock({mode}:{mode:Mode}){
     <nav className="sticky top-0 z-20 border-b bg-background/95 px-4 py-3 shadow-sm backdrop-blur sm:px-5" aria-label="Communications workspace">
      <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap gap-1.5">
-       {(Object.keys(kindLabels) as Kind[]).filter(k=>mode==="admin"||k!=="support_enquiry").map(k=>
+       {(Object.keys(kindLabels) as Kind[]).filter(k=>mode==="admin"||!["support_enquiry","single_room"].includes(k)).map(k=>
         <Button key={k} type="button" size="sm" className="h-9 rounded-lg px-3 text-xs"
          variant={workspace==="cases"&&kind===k?"default":"ghost"}
          aria-current={workspace==="cases"&&kind===k?"page":undefined}
@@ -812,7 +813,7 @@ export default function PremiumEmailDock({mode}:{mode:Mode}){
     <aside className="flex min-w-0 flex-col">
      <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/15 px-4 py-3">
       <div>
-       <p className="flex items-center gap-2 text-sm font-bold"><LayoutList className="h-4 w-4 text-primary"/>{kind==="application"?"Application pipeline":kind==="reservation"?"Reservation pipeline":kind==="housing_lead"?"Housing enquiries":"Support enquiries"}
+       <p className="flex items-center gap-2 text-sm font-bold"><LayoutList className="h-4 w-4 text-primary"/>{kind==="application"?"Application pipeline":kind==="reservation"?"Reservation pipeline":kind==="housing_lead"?"Housing enquiries":kind==="single_room"?"Single-room requests":"Support enquiries"}
         <Badge variant="secondary">{visible.length} shown</Badge></p>
        <p className="mt-0.5 text-[11px] text-muted-foreground">{kind==="application"?"Review student documents → Decide → Notify":kind==="reservation"?"Check documents → Confirm details → Contact":"Choose a student to see progress and the next step"}</p>
       </div>

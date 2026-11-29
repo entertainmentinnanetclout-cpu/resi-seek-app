@@ -4,10 +4,10 @@ import {normalizeWhatsAppPhone} from "./whatsapp.ts";
 import {deriveCaseJourney,type OutboundEmail} from "./case-queue.ts";
 
 export type EmailSession={db:any;actor:string;isAdmin:boolean;residences:Set<string>};
-export const tables:Record<Kind,string>={application:"applications",reservation:"accommodation_reservations",housing_lead:"residence_leads",support_enquiry:"application_support_queries"};
+export const tables:Record<Kind,string>={application:"applications",reservation:"accommodation_reservations",housing_lead:"residence_leads",support_enquiry:"application_support_queries",single_room:"single_room_waitlist"};
 export const validUuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 export const validEmail=(v:unknown):v is string=>typeof v==="string"&&v.length<=254&&/^[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+$/.test(v);
-export const permitted=(s:EmailSession,kind:Kind)=>s.isAdmin||kind!=="support_enquiry";
+export const permitted=(s:EmailSession,kind:Kind)=>s.isAdmin||!["support_enquiry","single_room"].includes(kind);
 export const canView=(s:EmailSession,id:string|null)=>s.isAdmin||!!id&&s.residences.has(id);
 export const safe=(v:unknown,max=120)=>String(v||"").replace(/[\r\n<>]/g," ").trim().slice(0,max);
 export const recipientHint=(s:EmailSession,email:string)=>s.isAdmin?email.slice(0,2)+"***@"+email.split("@")[1]:"Verified private recipient";
@@ -24,6 +24,7 @@ export async function readCase(s:EmailSession,kind:Kind,id:string):Promise<CaseC
  const {data:row,error:rowError}=await db.from(tables[kind]).select("*").eq("id",id).maybeSingle();
  if(rowError)throw Error("Unable to load case");
  if(!row)throw Error("Case was not found");
+ if(kind==="single_room")row.residence_id=row.matched_residence_id||null;
  if(!canView(s,row.residence_id||null))throw Error("Case belongs to another residence");
  if(kind==="support_enquiry"&&row.consent_to_be_contacted!==true)throw Error("Applicant did not consent to contact");
  const userId=validUuid(row.user_id)?row.user_id:null;
@@ -38,7 +39,7 @@ export async function readCase(s:EmailSession,kind:Kind,id:string):Promise<CaseC
  const address=kind==="support_enquiry"?row.email:kind==="housing_lead"?(row.contact_email||profile.data?.email):profile.data?.email;
  const image=await residencePhoto(db,row.residence_id||null,[property.data?.cover_image_url,property.data?.image_url,property.data?.images]);
  const phoneCandidate=kind==="support_enquiry"?(row.whatsapp_number||row.phone):kind==="housing_lead"?(row.contact_phone||profile.data?.phone_e164||profile.data?.phone):
-  (profile.data?.phone_e164||profile.data?.phone||profile.data?.phone_number);
+  (kind==="single_room"?row.phone||profile.data?.phone_e164||profile.data?.phone:profile.data?.phone_e164||profile.data?.phone||profile.data?.phone_number);
  const phoneE164=normalizeWhatsAppPhone(phoneCandidate);
  const files:DocumentRow[]=[
   ...(docs.data||[]).map((d:any)=>({type:d.document_type,status:d.status})),
@@ -51,7 +52,7 @@ export async function readCase(s:EmailSession,kind:Kind,id:string):Promise<CaseC
   status:String(row.status||row.stage||"new"),reviewStage:workflow.data?.stage||null,email:validEmail(address)?address:"",
   reference:id.split("-")[0].toUpperCase(),fundingType:row.funding_type||null,
   documents:documentSignal(kind,files,row.funding_type||null),
-  residenceImageUrl:image?.url||null,phoneE164,
+  residenceImageUrl:image?.url||null,phoneE164,staffResponse:kind==="single_room"?String(row.staff_response||""):null,
   contactAllowed:kind!=="support_enquiry"||row.consent_to_be_contacted===true
  };
 }
@@ -62,11 +63,11 @@ export async function listCases(s:EmailSession,kind:Kind,options:{offset:number;
  const pageSize=Math.min(100,Math.max(1,Math.floor(options.pageSize)||100));
  let q=db.from(tables[kind]).select("*",{count:"exact"}).order("created_at",{ascending:false}).order("id",{ascending:false});
  if(!s.isAdmin)q=q.in("residence_id",[...s.residences]);
- if(options.residenceId){if(!canView(s,options.residenceId))throw Error("Residence access denied");q=q.eq("residence_id",options.residenceId);}
+ if(options.residenceId){if(!canView(s,options.residenceId))throw Error("Residence access denied");q=kind==="single_room"?q.eq("matched_residence_id",options.residenceId):q.eq("residence_id",options.residenceId);}
  if((kind==="application"||kind==="reservation")&&options.academicYear)q=q.eq("academic_year",options.academicYear);
  const {data,error,count}=await q.range(offset,offset+pageSize-1);
  if(error)throw Error("Unable to load selected cases");
- const rows=data||[];
+ const rows=(data||[]).map((r:any)=>kind==="single_room"?{...r,residence_id:r.matched_residence_id||null}:r);
  const ids=[...new Set(rows.map((r:any)=>r.user_id).filter(validUuid))] as string[];
  const rid=[...new Set(rows.map((r:any)=>r.residence_id).filter(validUuid))] as string[];
  const [people,places,globalDocs,appDocs]=await Promise.all([
@@ -108,7 +109,7 @@ export async function listCases(s:EmailSession,kind:Kind,options:{offset:number;
    property:place.get(r.residence_id)||"ResKonnect",year:String(r.academic_year||""),
    status:String(r.status||r.stage||"new"),email:validEmail(address)?address:"",
    reference:r.id.split("-")[0].toUpperCase(),fundingType:r.funding_type||null,
-   documents:signal,contactAllowed:kind!=="support_enquiry"||r.consent_to_be_contacted===true
+   documents:signal,staffResponse:kind==="single_room"?String(r.staff_response||""):null,contactAllowed:kind!=="support_enquiry"||r.consent_to_be_contacted===true
   };
   const latestUpload=[lastUpload.get(r.id),lastUpload.get(r.user_id)].filter(Boolean).sort().reverse()[0]||null;
   const sentMail=lastSent.get(r.id)||null;

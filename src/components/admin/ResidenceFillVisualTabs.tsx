@@ -14,6 +14,9 @@ type Mode = "reservations" | "applications";
 
 type ActivityRow = {
   residence_id: string;
+  user_id?: string | null;
+  id?: string;
+  application_id?: string;
   residence_name?: string | null;
   status?: string | null;
   application_status?: string | null;
@@ -65,20 +68,26 @@ type FillRow = {
   bucket: "full" | "near_full" | "filling" | "available" | "unknown";
 };
 
-const cancelledApplicationStatuses = new Set(["rejected", "withdrawn"]);
-const securedApplicationStatuses = new Set(["approved", "conditionally_approved"]);
+const cancelledApplicationStatuses = new Set(["rejected", "withdrawn", "cancelled"]);
+const securedApplicationStatuses = new Set(["approved"]);
 const cancelledReservationStatuses = new Set(["cancelled"]);
-const securedReservationStatuses = new Set(["confirmed", "provisional_hold"]);
+const securedReservationStatuses = new Set(["confirmed"]);
 
 const clamp = (value: number, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 
-const occupancyBucket = (capacity: number | null, available: number | null): FillRow["bucket"] => {
-  if (!capacity || capacity <= 0 || available === null) return "unknown";
-  const remaining = Math.max(0, available);
-  const fillPct = clamp(((capacity - remaining) / capacity) * 100);
-  if (remaining === 0 || fillPct >= 100) return "full";
-  if (fillPct >= 85 || remaining <= 5) return "near_full";
-  if (fillPct >= 50) return "filling";
+const percentage = (count: number, capacity: number | null) =>
+  capacity !== null && Number.isFinite(capacity) && capacity > 0 ? 100 * count / capacity : null;
+const formatPct = (value: number | null) => value === null ? "Not available" : `${value.toLocaleString("en-ZA",{maximumFractionDigits:2})}%`;
+const usableCapacity = (row: Pick<FillRow,"capacity"|"blocked">) =>
+  row.capacity !== null && row.capacity > row.blocked ? row.capacity - row.blocked : null;
+type MetricMode = "active" | "secured" | "occupancy";
+const metricPct = (row: FillRow, metric: MetricMode) => metric === "occupancy" ? row.fillPct :
+  percentage(metric === "active" ? row.activeCount : row.securedCount, usableCapacity(row));
+const occupancyBucket = (pct: number | null): FillRow["bucket"] => {
+  if (pct === null) return "unknown";
+  if (pct >= 100) return "full";
+  if (pct >= 85) return "near_full";
+  if (pct >= 50) return "filling";
   return "available";
 };
 
@@ -114,6 +123,8 @@ export default function ResidenceFillVisualTabs({
   const [inventory, setInventory] = useState<AcademicInventory[]>([]);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState("all");
+  const [metric,setMetric] = useState<MetricMode>("active");
+  const [sort,setSort] = useState("high");
   const [outreachFilter,setOutreachFilter] = useState<OutreachFilter>("all");
   const [outreach,setOutreach] = useState<ResidenceOutreach[]>([]);
   const [outreachLoading,setOutreachLoading] = useState(true);
@@ -166,12 +177,12 @@ export default function ResidenceFillVisualTabs({
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const { data } = await db
+      const { data, error } = await db
         .from("residence_academic_inventory")
         .select("residence_id,capacity,reported_available_beds,blocked_beds,inventory_status,residences(name,campus)")
         .eq("academic_year", academicYear)
         .order("residence_id");
-      if (active) setInventory((data || []) as AcademicInventory[]);
+      if (active) setInventory(error ? [] : (data || []) as AcademicInventory[]);
     };
     void load();
 
@@ -187,12 +198,13 @@ export default function ResidenceFillVisualTabs({
   }, [academicYear, mode]);
 
   const rows = useMemo<FillRow[]>(() => {
-    const activityByResidence = new Map<string, { total: number; active: number; secured: number }>();
+    const activityByResidence = new Map<string, { total: number; active: Set<string>; secured: Set<string> }>();
+    const empty = () => ({total:0,active:new Set<string>(),secured:new Set<string>()});
 
-    for (const row of activityRows) {
+    for (const [index,row] of activityRows.entries()) {
       if (!row.residence_id) continue;
       const status = String(row.application_status || row.status || "").toLowerCase();
-      const current = activityByResidence.get(row.residence_id) || { total: 0, active: 0, secured: 0 };
+      const current = activityByResidence.get(row.residence_id) || empty();
       current.total += 1;
 
       const cancelled = mode === "applications"
@@ -202,44 +214,47 @@ export default function ResidenceFillVisualTabs({
         ? securedApplicationStatuses.has(status)
         : securedReservationStatuses.has(status);
 
-      if (!cancelled) current.active += 1;
-      if (secured) current.secured += 1;
+      const key = row.user_id || row.application_id || row.id || String(index);
+      if (!cancelled && status) current.active.add(key);
+      if (secured) current.secured.add(key);
       activityByResidence.set(row.residence_id, current);
     }
 
     const known = inventory.map((entry) => {
-      const capacity = Number(entry.capacity || 0) || null;
+      const capacity = Number.isInteger(entry.capacity) && entry.capacity > 0 ? entry.capacity : null;
       const availableRaw = entry.reported_available_beds === null || entry.reported_available_beds === undefined
         ? null
         : Number(entry.reported_available_beds);
-      const available = availableRaw === null || Number.isNaN(availableRaw) ? null : Math.max(0, availableRaw);
-      const blocked = Math.max(0, Number(entry.blocked_beds || 0));
-      const occupied = capacity && available !== null ? clamp(capacity - available - blocked, 0, capacity) : null;
-      const fillPct = capacity && occupied !== null ? clamp((occupied / capacity) * 100) : null;
-      const activity = activityByResidence.get(entry.residence_id) || { total: 0, active: 0, secured: 0 };
+      const available = availableRaw !== null && Number.isInteger(availableRaw) && availableRaw >= 0 ? availableRaw : null;
+      const blocked = Number(entry.blocked_beds);
+      const valid = capacity !== null && Number.isInteger(blocked) && blocked >= 0 && blocked <= capacity;
+      const usable = valid ? capacity! - blocked : null;
+      const occupied = usable !== null && available !== null && available <= usable ? usable - available : null;
+      const fillPct = occupied !== null ? percentage(occupied, usable) : null;
+      const activity = activityByResidence.get(entry.residence_id) || empty();
 
       return {
         id: entry.residence_id,
         name: entry.residences?.name || "Residence",
         campus: entry.residences?.campus || null,
         outreach:outreachByResidence.get(entry.residence_id)||null,
-        capacity,
+        capacity: valid ? capacity : null,
         reportedAvailable: available,
-        blocked,
+        blocked: valid ? blocked : 0,
         occupied,
         fillPct,
         activityCount: activity.total,
-        activeCount: activity.active,
-        securedCount: activity.secured,
+        activeCount: activity.active.size,
+        securedCount: activity.secured.size,
         inventoryStatus: entry.inventory_status,
-        bucket: occupancyBucket(capacity, available),
+        bucket: occupancyBucket(fillPct),
       } satisfies FillRow;
     });
 
     const knownIds = new Set(known.map((row) => row.id));
     for (const activity of activityRows) {
       if (!activity.residence_id || knownIds.has(activity.residence_id)) continue;
-      const counts = activityByResidence.get(activity.residence_id) || { total: 0, active: 0, secured: 0 };
+      const counts = activityByResidence.get(activity.residence_id) || empty();
       known.push({
         id: activity.residence_id,
         name: activity.residence_name || "Residence",
@@ -251,8 +266,8 @@ export default function ResidenceFillVisualTabs({
         occupied: null,
         fillPct: null,
         activityCount: counts.total,
-        activeCount: counts.active,
-        securedCount: counts.secured,
+        activeCount: counts.active.size,
+        securedCount: counts.secured.size,
         inventoryStatus: "planning",
         bucket: "unknown",
       });
@@ -271,7 +286,8 @@ export default function ResidenceFillVisualTabs({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((row) => {
-      const matchesTab = tab === "all" || row.bucket === tab || (tab === "attention" && ["full", "near_full"].includes(row.bucket));
+      const bucket = occupancyBucket(metricPct(row,metric));
+      const matchesTab = tab === "all" || bucket === tab || (tab === "attention" && ["full", "near_full"].includes(bucket));
       const matchesQuery = !q || `${row.name} ${row.campus || ""}`.toLowerCase().includes(q);
       const v=row.outreach;
       // Unknown audit state is not treated as "zero emails sent".
@@ -285,11 +301,11 @@ export default function ResidenceFillVisualTabs({
         (outreachFilter==="uncertain"&&!!v&&v.unconfirmed_only_cases>0)
        ));
       return matchesTab && matchesQuery && matchesOutreach;
-    });
-  }, [rows, tab, query, outreachFilter, outreachCurrent]);
+    }).sort((a,b)=>{const x=metricPct(a,metric),y=metricPct(b,metric);return x===null?(y===null?a.name.localeCompare(b.name):1):y===null?-1:(sort==="low"?x-y:y-x)||a.name.localeCompare(b.name);});
+  }, [rows, tab, query, outreachFilter, outreachCurrent,metric,sort]);
 
   const totals = useMemo(() => {
-    const measurable = rows.filter((row) => row.capacity !== null && row.reportedAvailable !== null);
+    const measurable = rows.filter((row) => row.fillPct !== null);
     const capacity = measurable.reduce((sum, row) => sum + Number(row.capacity || 0), 0);
     const available = measurable.reduce((sum, row) => sum + Number(row.reportedAvailable || 0), 0);
     const blocked = measurable.reduce((sum, row) => sum + Number(row.blocked || 0), 0);
@@ -300,7 +316,7 @@ export default function ResidenceFillVisualTabs({
       occupied,
       available,
       blocked,
-      occupancy: capacity > 0 ? Math.round((occupied / capacity) * 100) : 0,
+      occupancy: percentage(occupied,capacity-blocked),
       nearFull,
       unknown: rows.filter((row) => row.bucket === "unknown").length,
       reporting: measurable.length,
@@ -308,7 +324,10 @@ export default function ResidenceFillVisualTabs({
   }, [rows]);
 
   const activityLabel = mode === "applications" ? "applications" : "reservations";
-  const securedLabel = mode === "applications" ? "approved" : "confirmed / held";
+  const securedLabel = mode === "applications" ? "approved" : "confirmed";
+  const metricLabel=metric==="active"?"Active demand":metric==="secured"?"Confirmed / approved":"Reported occupancy";
+  const covered=rows.filter(row=>metricPct(row,metric)!==null);
+  const weighted=percentage(covered.reduce((sum,row)=>sum+(metric==="active"?row.activeCount:metric==="secured"?row.securedCount:row.occupied??0),0),covered.reduce((sum,row)=>sum+(usableCapacity(row)??0),0));
 
   return (
     <Card className="overflow-hidden border-primary/15">
@@ -321,7 +340,7 @@ export default function ResidenceFillVisualTabs({
                 <h3 className="text-lg font-black">{academicYear} residence fill command view</h3>
               </div>
               <p className="mt-1 max-w-3xl text-xs leading-5 text-muted-foreground">
-                Occupancy uses only the {academicYear} academic inventory ledger. {activityLabel} are demand signals and are not double-counted as occupied beds. A different year can never change this view.
+                Occupancy uses only the reported academic inventory. Percentages use usable beds (capacity minus blocked beds) for {academicYear}. Active {activityLabel} count distinct students per residence within the selected academic scope; demand can exceed 100%. Only confirmed / approved cases count as secured; reported occupancy is separate and unknown without reported open beds.
               </p>
             </div>
             <div className="relative w-full xl:w-72">
@@ -331,12 +350,12 @@ export default function ResidenceFillVisualTabs({
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-6">
-            <Metric icon={BedDouble} label="Reported capacity" value={totals.capacity.toLocaleString("en-ZA")} />
+            <Metric icon={BedDouble} label="Capacity with occupancy report" value={totals.capacity.toLocaleString("en-ZA")} />
             <Metric icon={CheckCircle2} label="Reported occupied" value={totals.occupied.toLocaleString("en-ZA")} />
-            <Metric icon={Activity} label="Reported fill" value={`${totals.occupancy}%`} />
+            <Metric icon={Activity} label="Reported fill" value={formatPct(totals.occupancy)} />
             <Metric icon={BedDouble} label="Reported open" value={totals.available.toLocaleString("en-ZA")} />
-            <Metric icon={CircleAlert} label="Near / at full" value={String(totals.nearFull)} />
-            <Metric icon={Building2} label="Awaiting report" value={String(totals.unknown)} />
+            <Metric icon={CircleAlert} label="Reported near / at full" value={String(totals.nearFull)} />
+            <Metric icon={Building2} label="Occupancy unknown" value={String(totals.unknown)} />
           </div>
 
           <section className="mt-4 space-y-3 border-t border-primary/10 pt-4" aria-label="Verified residence email and WhatsApp progress">
@@ -384,13 +403,14 @@ export default function ResidenceFillVisualTabs({
         </div>
 
         <Tabs value={tab} onValueChange={setTab} className="p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center gap-3"><Select value={metric} onValueChange={v=>{setMetric(v as MetricMode);setTab("all");}}><SelectTrigger className="w-56" aria-label="Percentage metric"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="active">Active demand / capacity</SelectItem><SelectItem value="secured">Approved or confirmed / capacity</SelectItem><SelectItem value="occupancy">Reported occupancy</SelectItem></SelectContent></Select><Select value={sort} onValueChange={setSort}><SelectTrigger className="w-40" aria-label="Percentage sort"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="high">Highest first</SelectItem><SelectItem value="low">Lowest first</SelectItem></SelectContent></Select><p className="text-sm font-semibold">{metricLabel}: {formatPct(weighted)} weighted · {covered.length}/{rows.length} residences measurable</p></div>
           <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-6">
             <TabsTrigger value="all">All {rows.length}</TabsTrigger>
-            <TabsTrigger value="attention">Near full {rows.filter((r) => r.bucket === "full" || r.bucket === "near_full").length}</TabsTrigger>
-            <TabsTrigger value="full">Full {rows.filter((r) => r.bucket === "full").length}</TabsTrigger>
-            <TabsTrigger value="filling">Filling {rows.filter((r) => r.bucket === "filling").length}</TabsTrigger>
-            <TabsTrigger value="available">Available {rows.filter((r) => r.bucket === "available").length}</TabsTrigger>
-            <TabsTrigger value="unknown">Awaiting report {rows.filter((r) => r.bucket === "unknown").length}</TabsTrigger>
+            <TabsTrigger value="attention">85%+ {rows.filter((r) => (metricPct(r,metric)??-1)>=85).length}</TabsTrigger>
+            <TabsTrigger value="full">100%+ {rows.filter((r) => occupancyBucket(metricPct(r,metric)) === "full").length}</TabsTrigger>
+            <TabsTrigger value="filling">50–84.99% {rows.filter((r) => occupancyBucket(metricPct(r,metric)) === "filling").length}</TabsTrigger>
+            <TabsTrigger value="available">Below 50% {rows.filter((r) => occupancyBucket(metricPct(r,metric)) === "available").length}</TabsTrigger>
+            <TabsTrigger value="unknown">Unknown {rows.filter((r) => metricPct(r,metric) === null).length}</TabsTrigger>
           </TabsList>
 
           {["all", "attention", "full", "filling", "available", "unknown"].map((value) => (
@@ -404,6 +424,7 @@ export default function ResidenceFillVisualTabs({
                   <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                     {filtered.map((row) => {
                       const selected = selectedResidenceId === row.id;
+                      const displayedBucket=occupancyBucket(metricPct(row,metric));
                       return (
                         <div key={row.id} className={`overflow-hidden rounded-2xl border transition hover:border-primary/40 hover:shadow-sm ${selected ? "border-primary bg-primary/[0.05] ring-1 ring-primary/20" : "bg-card"}`}>
                         <button
@@ -417,7 +438,7 @@ export default function ResidenceFillVisualTabs({
                               <p className="truncate font-black">{row.name}</p>
                               <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{row.campus || "Campus not set"} · {row.inventoryStatus}</p>
                             </div>
-                            <Badge variant="outline" className={`shrink-0 ${bucketBadgeClass[row.bucket]}`}>{bucketLabel[row.bucket]}</Badge>
+                            <Badge variant="outline" className={`shrink-0 ${bucketBadgeClass[displayedBucket]}`} title={bucketLabel[displayedBucket]}>{metricPct(row,metric)===null?"Unknown":formatPct(metricPct(row,metric))}</Badge>
                           </div>
 
                           {row.fillPct === null ? (
@@ -428,16 +449,17 @@ export default function ResidenceFillVisualTabs({
                           ) : (
                             <>
                               <div className="mt-4 flex items-end justify-between gap-3">
-                                <div><p className="text-3xl font-black tracking-tight">{Math.round(row.fillPct)}%</p><p className="text-[11px] text-muted-foreground">reported occupied</p></div>
-                                <div className="text-right"><p className="text-sm font-black">{Number(row.reportedAvailable || 0).toLocaleString("en-ZA")} open</p><p className="text-[11px] text-muted-foreground">{Number(row.occupied || 0).toLocaleString("en-ZA")} / {Number(row.capacity || 0).toLocaleString("en-ZA")} beds{row.blocked ? ` · ${row.blocked} blocked` : ""}</p></div>
+                                <div><p className="text-3xl font-black tracking-tight">{formatPct(row.fillPct)}</p><p className="text-[11px] text-muted-foreground">reported occupied</p></div>
+                                <div className="text-right"><p className="text-sm font-black">{Number(row.reportedAvailable || 0).toLocaleString("en-ZA")} open</p><p className="text-[11px] text-muted-foreground">{Number(row.occupied || 0).toLocaleString("en-ZA")} / {Number(usableCapacity(row) || 0).toLocaleString("en-ZA")} usable beds{row.blocked ? ` · ${row.blocked} blocked` : ""}</p></div>
                               </div>
                               <Progress value={row.fillPct} className="mt-3 h-2.5" />
                             </>
                           )}
 
+                          <div className="mt-3 rounded-xl border p-3"><p className="text-xs font-bold">{metricLabel} / usable capacity</p><p className="text-2xl font-black">{formatPct(metricPct(row,metric))}</p>{metricPct(row,metric)!==null&&<Progress value={clamp(metricPct(row,metric)!)} className="mt-2 h-2"/>}<p className="mt-1 text-xs text-muted-foreground">Active: {formatPct(metricPct(row,"active"))} · {securedLabel}: {formatPct(metricPct(row,"secured"))} · Usable beds: {usableCapacity(row)??"Unknown"}</p></div>
                           <div className="mt-4 grid grid-cols-3 gap-2 border-t pt-3 text-center">
                             <TinyStat label={activityLabel} value={row.activityCount} />
-                            <TinyStat label="active" value={row.activeCount} />
+                            <TinyStat label="active students" value={row.activeCount} />
                             <TinyStat label={securedLabel} value={row.securedCount} />
                           </div>
                           <div className="mt-3 border-t pt-3" aria-label="Case communication audit">
