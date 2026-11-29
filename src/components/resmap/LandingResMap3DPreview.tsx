@@ -90,7 +90,7 @@ export default function LandingResMap3DPreview(){
    const db=supabase as any;
    const [configResult,residenceResult]=await Promise.all([
     db.from("resmap_map_config").select("google_maps_enabled,google_maps_browser_key,google_maps_map_id").eq("id",1).maybeSingle(),
-    db.from("residences").select("id,name,latitude,longitude").eq("is_visible",true).limit(140),
+    db.from("reskonnect_public_catalog_v").select("id,name,latitude,longitude").eq("is_visible",true).limit(140),
    ]);
    if(disposed)return;
    const config=configResult.data as MapConfig|null;
