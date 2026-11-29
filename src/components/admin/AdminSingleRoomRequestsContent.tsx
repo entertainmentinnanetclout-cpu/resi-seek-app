@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Link} from "react-router-dom";
-import {BedDouble,CheckCircle2,Clock3,RefreshCw,Search,Users} from "lucide-react";
+import {Mail,BedDouble,CheckCircle2,Clock3,RefreshCw,Search,Users} from "lucide-react";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -75,6 +75,7 @@ export default function AdminSingleRoomRequestsContent(){
        <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-amber-400 text-slate-950"><BedDouble className="h-6 w-6"/></span>
          <div><p className="text-xs font-black uppercase tracking-[.18em] text-amber-300">2027 private room support</p><h2 className="text-2xl font-black">Single Room Requests</h2></div>
        </div>
+       <Button variant="secondary" asChild><Link to="/admin/communications?tab=email&kind=single_room"><Mail className="mr-2 h-4 w-4"/>Open Email Dock</Link></Button>
        <Button variant="secondary" onClick={()=>void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4"/>Refresh</Button>
      </div>
      <p className="mt-3 max-w-3xl text-sm text-white/80">A dedicated intake queue alongside applications and reservations. Requests are not confirmed room allocations. Match against verified availability before changing their status.</p>
@@ -108,6 +109,7 @@ export default function AdminSingleRoomRequestsContent(){
          {["matched","placed"].includes(draft.status)&&<label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={draft.confirmed} onChange={e=>set({confirmed:e.target.checked})}/>I have verified this is a single-room option and will communicate the actual next steps.</label>}
          <div className="flex flex-wrap items-center justify-between gap-2">
            <Button size="sm" disabled={activeId===row.id} onClick={()=>void update(row)}>{activeId===row.id?"Saving…":"Save student update"}</Button>
+           <Button variant="outline" size="sm" asChild><Link to={`/admin/communications?tab=email&kind=single_room&target=${row.id}`}><Mail className="mr-1 h-4 w-4"/>Email status / confirmation</Link></Button>
            <Button variant="link" size="sm" asChild><Link to="/admin/student-care">Open full student care</Link></Button>
          </div>
        </article>;
