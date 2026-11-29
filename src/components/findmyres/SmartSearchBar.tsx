@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { getCampusOptions } from "@/constants/institutionOptions";
+import { getDiscoveryCampusOptions, searchCampusOptions, exactCampusSearch } from "@/constants/institutionOptions";
 import type { ResidenceFilters } from "@/hooks/useResidenceFilters";
 import { FindMyResLocationPrompt } from "@/components/findmyres/FindMyResLocationPrompt";
 
@@ -27,6 +27,11 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
   const location = useLocation();
   const navigate = useNavigate();
   const query = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const campusType=filters.institutionType ?? (filters.audience==="tvet"?"tvet":filters.audience==="university"?"university":filters.audience==="private"?"other":undefined);
+  const campusOptions=useMemo(()=>getDiscoveryCampusOptions(campusType),[campusType]);
+  const campusSuggestions=useMemo(()=>searchCampusOptions(filters.searchQuery,campusType),[filters.searchQuery,campusType]);
+  const chooseCampus=(value:string)=>{updateFilter("campus",value);updateFilter("searchQuery","");updateFilter("city","all");};
+  const submitSearch=()=>{const match=exactCampusSearch(filters.searchQuery,campusType);if(match)chooseCampus(match.value);document.getElementById("results")?.scrollIntoView({behavior:"smooth"});};
   const mapOpen = query.get("view") === "map";
   const discoveryOpen = !mapOpen && query.has("discovery");
   const navigateOverlay = (mode: "map" | "discovery" | "close") => {
@@ -60,20 +65,15 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
           <p className="mx-auto mt-3 max-w-3xl text-sm leading-7 text-white/80 sm:text-base">Choose your campus or city, compare student accommodation and filter by budget, funding and room type.</p>
         </div>
         <div className="rk-glass-panel space-y-4 rounded-[24px] p-4 text-[#071326] sm:p-6">
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" /><Input placeholder="Search by residence, city, neighbourhood or campus…" className="rk-neo-inset h-12 pl-10 text-base" value={filters.searchQuery} onChange={(e) => updateFilter("searchQuery", e.target.value)} onKeyDown={(e)=>{if(e.key==="Enter")document.getElementById("results")?.scrollIntoView({behavior:"smooth"});}} /></div>
-            <div className="grid grid-cols-2 gap-2 sm:order-last sm:ml-auto">
-              <Button type="button" onClick={()=>document.getElementById("results")?.scrollIntoView({behavior:"smooth"})}
-                className="rk-blue-action h-12 rounded-xl px-5 font-black text-white">
-                <Search className="mr-1.5 h-4 w-4"/>Search
-              </Button>
-              <Button type="button" onClick={()=>navigateOverlay("discovery")}
-                className="rk-clay-action h-12 rounded-xl px-4 font-black text-[#071326]">
-                <Sparkles className="mr-1.5 h-4 w-4"/>AI Finder
-              </Button>
+          <div id="campus-search" className="space-y-2 scroll-mt-24">
+            <Label className="text-xs font-bold uppercase tracking-wider">Search accommodation or choose your campus</Label>
+            <div className="flex flex-col gap-2 rounded-2xl border bg-background p-2 lg:flex-row">
+              <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"/><Input aria-label="Search residence, city or campus" placeholder="Try TUT Mbombela, TNC Arcadia, or a residence name…" className="h-12 border-0 bg-transparent pl-10 text-base shadow-none" value={filters.searchQuery} onChange={e=>updateFilter("searchQuery",e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();submitSearch();}}}/></div>
+              <Select value={filters.campus} onValueChange={chooseCampus}><SelectTrigger className="h-12 w-full lg:w-64" aria-label="Choose your campus"><SelectValue placeholder="Choose your campus"/></SelectTrigger><SelectContent className="max-h-[55vh]"><SelectItem value="all">All campuses / areas</SelectItem>{campusOptions.map(c=><SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}{filters.campus!=="all"&&!campusOptions.some(c=>c.value===filters.campus)&&<SelectItem value={filters.campus}>{filters.campus}</SelectItem>}</SelectContent></Select>
+              <Button type="button" onClick={submitSearch} className="rk-blue-action h-12 rounded-xl px-5 font-black text-white"><Search className="mr-1.5 h-4 w-4"/>Search</Button>
             </div>
-            <Select value={filters.city} onValueChange={v=>updateFilter("city",v)}><SelectTrigger className="h-12 sm:w-48" aria-label="Filter by city"><SelectValue placeholder="All cities"/></SelectTrigger><SelectContent><SelectItem value="all">All cities</SelectItem>{cityOptions.map(city=><SelectItem key={city} value={city}>{city}</SelectItem>)}</SelectContent></Select>
-            <Select value={filters.campus} onValueChange={(v) => updateFilter("campus", v)}><SelectTrigger className="h-12 sm:w-56" aria-label="Find accommodation by campus"><SelectValue placeholder="Choose your campus" /></SelectTrigger><SelectContent><SelectItem value="all">All campuses / areas</SelectItem>{getCampusOptions(filters.institutionType ?? (filters.audience === "tvet" ? "tvet" : filters.audience === "university" ? "university" : undefined)).map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent></Select>
+            {!!campusSuggestions.length&&<div className="flex flex-wrap items-center gap-2" aria-label="Matching campus suggestions"><span className="text-xs font-medium text-muted-foreground">Campuses:</span>{campusSuggestions.slice(0,8).map(c=><Button type="button" key={c.value} variant="outline" size="sm" className="rounded-full" onClick={()=>chooseCampus(c.value)}>{c.label}</Button>)}</div>}
+            <div className="flex flex-wrap items-center gap-2"><Select value={filters.city} onValueChange={v=>{updateFilter("city",v);updateFilter("campus","all");}}><SelectTrigger className="h-10 w-full sm:w-48" aria-label="Filter by city"><SelectValue placeholder="All cities"/></SelectTrigger><SelectContent><SelectItem value="all">All cities</SelectItem>{cityOptions.map(city=><SelectItem key={city} value={city}>{city}</SelectItem>)}</SelectContent></Select></div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-2"><Label className="text-xs font-medium text-muted-foreground">Budget: R{filters.priceMin.toLocaleString()} – R{filters.priceMax.toLocaleString()}</Label><Slider min={0} max={10000} step={250} value={[filters.priceMax]} onValueChange={([val]) => updateFilter("priceMax", val)} /></div>
@@ -86,7 +86,6 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
             <label className="flex items-center gap-2"><Switch checked={filters.priceVerifiedOnly} onCheckedChange={v=>updateFilter("priceVerifiedOnly",v)} /><span>Verified price only</span></label>
             <span className="text-muted-foreground">Unverified availability remains landlord-reported, not a guaranteed booking.</span>
           </div>
-          {cityOptions.length>0&&<div className="flex flex-wrap gap-2">{cityOptions.slice(0,7).map(city=><Button key={city} type="button" size="sm" variant={filters.city===city?"default":"outline"} className="rounded-full" onClick={()=>updateFilter("city",filters.city===city?"all":city)}>{city}</Button>)}</div>}
           {filters.nsfasOnly && <p className="text-xs leading-5 text-muted-foreground">This filter uses funding/accreditation context in listing data. It does not by itself prove current official accreditation; verify the status shown on the residence or NSFAS status page.</p>}
           <div className="flex flex-col gap-3 border-t border-border/50 pt-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">{resultCount}</span> of {totalCount} residences{resultCount === 0 && totalCount > 0 ? " · Try another campus or clear filters" : ""}</p>
