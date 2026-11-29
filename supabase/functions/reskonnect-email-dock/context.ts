@@ -63,7 +63,7 @@ export async function listCases(s:EmailSession,kind:Kind,options:{offset:number;
  const pageSize=Math.min(100,Math.max(1,Math.floor(options.pageSize)||100));
  let q=db.from(tables[kind]).select("*",{count:"exact"}).order("created_at",{ascending:false}).order("id",{ascending:false});
  if(!s.isAdmin)q=q.in("residence_id",[...s.residences]);
- if(options.residenceId){if(!canView(s,options.residenceId))throw Error("Residence access denied");q=q.eq(kind==="single_room"?"matched_residence_id":"residence_id",options.residenceId);}
+ if(options.residenceId){if(!canView(s,options.residenceId))throw Error("Residence access denied");q=kind==="single_room"?q.eq("matched_residence_id",options.residenceId):q.eq("residence_id",options.residenceId);}
  if((kind==="application"||kind==="reservation")&&options.academicYear)q=q.eq("academic_year",options.academicYear);
  const {data,error,count}=await q.range(offset,offset+pageSize-1);
  if(error)throw Error("Unable to load selected cases");
