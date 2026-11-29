@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
 import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import AccountUnlockCard from "@/components/auth/AccountUnlockCard";
+import {Dialog,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 
 interface FavoriteButtonProps {
   residenceId: string;
@@ -14,17 +15,17 @@ interface FavoriteButtonProps {
 }
 
 const FavoriteButton = ({ residenceId, variant = "icon", className }: FavoriteButtonProps) => {
-  const { user } = useAuth();
+  const { user,isLoading:authLoading } = useAuth();
+  const [unlockOpen,setUnlockOpen]=useState(false);
   const { toast } = useToast();
-  const navigate = useNavigate();
-  const location = useLocation();
+
   const [isFavorite, setIsFavorite] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (user) {
+    if (user&&!user.is_anonymous) {
       checkFavorite();
-    }
+    } else setIsFavorite(false);
   }, [user, residenceId]);
 
   const checkFavorite = async () => {
@@ -43,8 +44,8 @@ const FavoriteButton = ({ residenceId, variant = "icon", className }: FavoriteBu
   const toggleFavorite = async (e: React.MouseEvent) => {
     e.stopPropagation();
     
-    if (!user) {
-      navigate(`/auth?returnTo=${encodeURIComponent(location.pathname)}`);
+    if (!user||user.is_anonymous) {
+      setUnlockOpen(true);
       return;
     }
 
@@ -85,13 +86,14 @@ const FavoriteButton = ({ residenceId, variant = "icon", className }: FavoriteBu
     }
   };
 
+  const unlockDialog=<Dialog open={unlockOpen} onOpenChange={setUnlockOpen}><DialogContent className="max-w-md p-3"><DialogTitle className="sr-only">Save accommodation</DialogTitle><DialogDescription className="sr-only">Sign in to save favourites or close to keep browsing.</DialogDescription><AccountUnlockCard feature="favorites" always/></DialogContent></Dialog>;
   if (variant === "button") {
     return (
-      <Button
+      <>{unlockDialog}<Button
         variant={isFavorite ? "default" : "outline"}
         size="sm"
         onClick={toggleFavorite}
-        disabled={isLoading}
+        disabled={isLoading||authLoading}
         className={cn("gap-2", className)}
       >
         <Heart
@@ -101,14 +103,14 @@ const FavoriteButton = ({ residenceId, variant = "icon", className }: FavoriteBu
           )}
         />
         {isFavorite ? "Saved" : "Save"}
-      </Button>
+      </Button></>
     );
   }
 
   return (
-    <button
+    <>{unlockDialog}<button
       onClick={toggleFavorite}
-      disabled={isLoading}
+      disabled={isLoading||authLoading}
       className={cn(
         "w-9 h-9 rounded-full flex items-center justify-center transition-all duration-300",
         "hover:scale-110 active:scale-95",
@@ -126,7 +128,7 @@ const FavoriteButton = ({ residenceId, variant = "icon", className }: FavoriteBu
           isLoading && "opacity-50"
         )}
       />
-    </button>
+    </button></>
   );
 };
 
