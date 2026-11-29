@@ -1,3 +1,5 @@
+import AccountUnlockCard from "@/components/auth/AccountUnlockCard";
+import {useAuth} from "@/contexts/AuthContext";
 import { lazy, Suspense, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Building2, MapPinned, Search, Sparkles } from "lucide-react";
@@ -24,6 +26,8 @@ interface SmartSearchBarProps {
 
 /** All finder overlays are URL-driven. An in-page link from a match can open its map without remounting FindMyRes. */
 export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,cityOptions }: SmartSearchBarProps) {
+  const {user,isLoading}=useAuth();
+  const signedIn=!!user&&!user.is_anonymous&&!isLoading;
   const location = useLocation();
   const navigate = useNavigate();
   const query = useMemo(() => new URLSearchParams(location.search), [location.search]);
@@ -94,7 +98,7 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
     </div>
     <Suspense fallback={<div role="status" className="fixed inset-0 z-[240] grid place-items-center bg-slate-950 text-sm font-semibold text-white">Opening ResKonnect Finder…</div>}>
       {mapOpen && <ResMapExperience filters={filters} updateFilter={updateFilter} resetFilters={resetMapFilters} onClose={() => navigateOverlay("close")} />}
-      {discoveryOpen && <ResDiscoveryEngine filters={filters} initialQuery={query.get("query")||filters.searchQuery} onClose={() => navigateOverlay("close")} />}
+      {discoveryOpen && (signedIn?<ResDiscoveryEngine filters={filters} initialQuery={query.get("query")||filters.searchQuery} onClose={() => navigateOverlay("close")} />:<div className="fixed inset-0 z-[250] grid place-items-center overflow-auto bg-slate-950/70 p-4 backdrop-blur-sm"><div className="w-full max-w-md space-y-3"><AccountUnlockCard feature="matching" always/><Button type="button" variant="secondary" className="w-full" onClick={()=>navigateOverlay("close")}>Continue browsing</Button></div></div>)}
     </Suspense>
   </>;
 }
