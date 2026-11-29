@@ -44,7 +44,6 @@ export default function LivingSearchDock({compact=false}:{compact?:boolean}){
      </Button>
     </form>
     {!compact&&campusMatches.length>0&&<div className="mt-3 flex flex-wrap gap-2" aria-label="Matching campus suggestions">{campusMatches.slice(0,8).map(c=><Button type="button" variant="outline" size="sm" key={c.value} onClick={()=>openCampus(c.value)}>{c.label}</Button>)}</div>}
-   </div>}
    </div>
   </div>
  </section>;
