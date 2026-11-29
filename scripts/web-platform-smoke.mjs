@@ -120,7 +120,7 @@ async function fulfillSupabase(route, authUnavailable = false) {
       hotspots: [],
       connections: [],
     };
-  } else if (path.includes("/rest/v1/residences")) {
+  } else if ((path.includes("/rest/v1/residences") || path.includes("/rest/v1/reskonnect_public_catalog_v"))) {
     body = [residence];
   } else if (path.includes("/rest/v1/residence_room_types")) {
     body = [];
