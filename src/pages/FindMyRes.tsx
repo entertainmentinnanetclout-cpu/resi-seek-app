@@ -241,10 +241,11 @@ const FindMyRes = () => {
   const directoryMatches=filteredResidences.filter(isDirectoryOnlyResidence);
   const mainResults=searchingByName
     ? filteredResidences.filter(r=>isPromotedResidence(r)||isRequestedByName(r))
-    : promotedMatches;
+    : promotedMatches.length?promotedMatches:directoryMatches;
   const visibleResidences=mainResults.slice(0,visibleCount);
   const hasMore=visibleCount<mainResults.length;
-  const directoryResults=searchingByName?[]:directoryMatches;
+  const shownIds=new Set(mainResults.map(r=>r.id));
+  const directoryResults=directoryMatches.filter(r=>!shownIds.has(r.id));
   const nearbyMatches=searchingByName?closestResidences:closestResidences.filter(isPromotedResidence);
 
   // Real listings only; sponsorship/editorial placement never lifts search-only records.
@@ -441,7 +442,7 @@ const FindMyRes = () => {
                       <Building2 className="w-14 h-14 text-muted-foreground mx-auto mb-4" />
                       <h3 className="text-xl font-semibold mb-2">No exact matches found</h3>
                       <p className="text-muted-foreground mb-4">
-                        Nothing matches every filter you selected. Relax your budget or let
+                        {residenceError?"The catalogue could not be refreshed. Retry live data above.": "Nothing matches every filter you selected."} Relax your budget or let
                         ResKonnect help you source a place.
                       </p>
                       <div className="flex flex-wrap justify-center gap-2">
@@ -511,8 +512,8 @@ const FindMyRes = () => {
                 </>
               )}
 
-              {!loading&&!searchingByName&&directoryResults.length>0&&(
-                <details className="mt-8 overflow-hidden rounded-2xl border border-border/70 bg-muted/25">
+              {!loading&&directoryResults.length>0&&(
+                <details open className="mt-8 overflow-hidden rounded-2xl border border-border/70 bg-muted/25">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-left text-xs text-muted-foreground hover:bg-muted/40"
                     aria-label="Expand the full searchable accommodation directory">
                     <span className="flex items-start gap-2">
