@@ -1,3 +1,4 @@
+import {useAuth} from "@/contexts/AuthContext";
 import type { CSSProperties } from "react";
 import { Building2, Camera, MapPin, ShieldCheck } from "lucide-react";
 import { BRAND } from "@/constants/brand";
@@ -48,6 +49,8 @@ const galleryImages = (residence: any) => {
 };
 
 export default function ResidenceBrandStudioCard({ residence, className = "", showPrice = true }: ResidenceBrandStudioCardProps) {
+  const {user,isLoading}=useAuth();
+  const signedIn=!!user&&!user.is_anonymous&&!isLoading;
   const navy = safeHex(residence?.brand_primary_color, "#000F2F");
   const gold = safeHex(residence?.brand_accent_color, "#E09008");
   const photos = galleryImages(residence);
@@ -147,7 +150,7 @@ export default function ResidenceBrandStudioCard({ residence, className = "", sh
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-[10px] font-semibold text-white/75 sm:text-xs">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-[var(--rk-gold)]" />
-              <span className="truncate">{residence?.address || place}</span>
+              <span className="truncate">{signedIn?residence?.address||place:residence?.canonical_city||residence?.city||residence?.province||"South Africa"}</span>
             </div>
             {showPrice && price && (
               <p className="mt-1 text-xl font-black text-white sm:text-2xl">
