@@ -56,10 +56,10 @@ export default function ResidenceBrandStudioCard({ residence, className = "", sh
   const photos = galleryImages(residence);
   const preview = photos[0] || null;
   const studio = imageUrl(residence?.studio_image_url);
-  const place = residence?.place_label || residence?.campus || residence?.city || "Student living";
-  const headline = residence?.brand_headline || residence?.name || "Student Accommodation";
-  const subheadline = residence?.brand_subheadline || "STUDENT ACCOMMODATION, CONNECTED";
-  const badge = residence?.brand_badge || "RESKONNECT LIVING";
+  const place = signedIn?(residence?.place_label||residence?.campus||residence?.city||"Student living"):(residence?.canonical_city||residence?.city||residence?.province||"South Africa");
+  const headline = (signedIn&&residence?.brand_headline)||residence?.name||"Student Accommodation";
+  const subheadline = (signedIn&&residence?.brand_subheadline)||"STUDENT ACCOMMODATION, CONNECTED";
+  const badge = (signedIn&&residence?.brand_badge)||"RESKONNECT LIVING";
   const price = money(publicPrivateMonthlyRent(residence));
   const style = { "--rk-navy": navy, "--rk-gold": gold } as CSSProperties;
 
