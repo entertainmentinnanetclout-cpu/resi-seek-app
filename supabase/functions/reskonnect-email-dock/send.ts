@@ -131,10 +131,12 @@ export async function sendOne(s:EmailSession,ctx:CaseContext,key:TemplateKey,not
  }catch(e){console.error("Gmail message preparation failed",e);return {sent:false,error:"Could not prepare the official email attachment; no email was sent",status:502};}
 
  // Check again after PDF preparation to narrow the concurrent duplicate window.
- const {data:recent,error:recentErr}=await s.db.from("reskonnect_outbound_emails")
+ let recentQuery=s.db.from("reskonnect_outbound_emails")
   .select("id").eq("actor_user_id",s.actor).eq("target_kind",ctx.kind).eq("target_id",ctx.id)
   .eq("template_key",selected).in("delivery_status",["sending","sent","unknown"])
-  .gte("created_at",new Date(Date.now()-86400000).toISOString()).limit(1);
+  .gte("created_at",new Date(Date.now()-86400000).toISOString());
+ if(ctx.kind==="single_room")recentQuery=recentQuery.eq("context_snapshot->>recorded_status",ctx.status);
+ const {data:recent,error:recentErr}=await recentQuery.limit(1);
  if(recentErr)throw Error("Cannot verify duplicate email attempts");
  if(recent?.length)return {sent:false,error:"An existing email attempt has this purpose; check Gmail Sent and history before attempting another send",status:409,uncertain:true};
 
