@@ -8,12 +8,12 @@ import {GUEST_RESIDENCE_VIEW,guestResidence} from '@/lib/residenceGuestPrivacy';
 const RESIDENCE_REQUEST_TIMEOUT_MS = 12_000;
 // Versioned after adding discovery placement metadata; offline fallback must
 // not resurrect pre-curation records with missing directory-only overrides.
-const RESIDENCE_CACHE_KEY = 'rk_public_residences_cache_v4';
+const RESIDENCE_CACHE_KEY = 'rk_public_residences_cache_v5';
 const RESIDENCE_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export const useRealtimeResidences = () => {
-  const {user}=useAuth();
-  const signedIn=!!user&&!user.is_anonymous;
+  const {user,isLoading:authLoading}=useAuth();
+  const signedIn=!!user&&!user.is_anonymous&&!authLoading;
   const [residences, setResidences] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +104,7 @@ export const useRealtimeResidences = () => {
       }
     };
 
-    try{localStorage.removeItem('rk_public_residences_cache_v3');}catch{}
+    try{for(const key of ['rk_public_residences_cache_v1','rk_public_residences_cache_v2','rk_public_residences_cache_v3','rk_public_residences_cache_v4'])localStorage.removeItem(key);}catch{}
     void fetchResidences();
     // A large residence update can generate a burst of realtime events. Coalesce
     // these to one refresh, and abort the previous request if another starts.
