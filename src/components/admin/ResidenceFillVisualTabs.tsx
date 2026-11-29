@@ -350,12 +350,12 @@ export default function ResidenceFillVisualTabs({
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-6">
-            <Metric icon={BedDouble} label="Reported capacity" value={totals.capacity.toLocaleString("en-ZA")} />
+            <Metric icon={BedDouble} label="Capacity with occupancy report" value={totals.capacity.toLocaleString("en-ZA")} />
             <Metric icon={CheckCircle2} label="Reported occupied" value={totals.occupied.toLocaleString("en-ZA")} />
             <Metric icon={Activity} label="Reported fill" value={formatPct(totals.occupancy)} />
             <Metric icon={BedDouble} label="Reported open" value={totals.available.toLocaleString("en-ZA")} />
-            <Metric icon={CircleAlert} label="Near / at full" value={String(totals.nearFull)} />
-            <Metric icon={Building2} label="Awaiting report" value={String(totals.unknown)} />
+            <Metric icon={CircleAlert} label="Reported near / at full" value={String(totals.nearFull)} />
+            <Metric icon={Building2} label="Occupancy unknown" value={String(totals.unknown)} />
           </div>
 
           <section className="mt-4 space-y-3 border-t border-primary/10 pt-4" aria-label="Verified residence email and WhatsApp progress">
@@ -424,6 +424,7 @@ export default function ResidenceFillVisualTabs({
                   <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                     {filtered.map((row) => {
                       const selected = selectedResidenceId === row.id;
+                      const displayedBucket=occupancyBucket(metricPct(row,metric));
                       return (
                         <div key={row.id} className={`overflow-hidden rounded-2xl border transition hover:border-primary/40 hover:shadow-sm ${selected ? "border-primary bg-primary/[0.05] ring-1 ring-primary/20" : "bg-card"}`}>
                         <button
@@ -437,7 +438,7 @@ export default function ResidenceFillVisualTabs({
                               <p className="truncate font-black">{row.name}</p>
                               <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{row.campus || "Campus not set"} · {row.inventoryStatus}</p>
                             </div>
-                            <Badge variant="outline" className={`shrink-0 ${bucketBadgeClass[row.bucket]}`}>{bucketLabel[row.bucket]}</Badge>
+                            <Badge variant="outline" className={`shrink-0 ${bucketBadgeClass[displayedBucket]}`}>{metricPct(row,metric)===null?"Unknown":formatPct(metricPct(row,metric))}</Badge>
                           </div>
 
                           {row.fillPct === null ? (
@@ -458,7 +459,7 @@ export default function ResidenceFillVisualTabs({
                           <div className="mt-3 rounded-xl border p-3"><p className="text-xs font-bold">{metricLabel} / usable capacity</p><p className="text-2xl font-black">{formatPct(metricPct(row,metric))}</p>{metricPct(row,metric)!==null&&<Progress value={clamp(metricPct(row,metric)!)} className="mt-2 h-2"/>}<p className="mt-1 text-xs text-muted-foreground">Active: {formatPct(metricPct(row,"active"))} · {securedLabel}: {formatPct(metricPct(row,"secured"))} · Usable beds: {usableCapacity(row)??"Unknown"}</p></div>
                           <div className="mt-4 grid grid-cols-3 gap-2 border-t pt-3 text-center">
                             <TinyStat label={activityLabel} value={row.activityCount} />
-                            <TinyStat label="active" value={row.activeCount} />
+                            <TinyStat label="active students" value={row.activeCount} />
                             <TinyStat label={securedLabel} value={row.securedCount} />
                           </div>
                           <div className="mt-3 border-t pt-3" aria-label="Case communication audit">
