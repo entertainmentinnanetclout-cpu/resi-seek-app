@@ -47,7 +47,7 @@ test("all published properties remain name-searchable, direct-link accessible an
  assert.match(directory,/\/find-my-res\/\$\{encodeURIComponent\(residence\.slug\|\|residence\.id\)\}/);
  assert.match(app,/path="\/directory\/residences"/);
  assert.match(sitemap,/"\/directory\/residences"/);
- assert.match(sitemap,/residences\?select=slug,updated_at&is_visible=eq\.true/);
+ assert.match(sitemap,/reskonnect_public_catalog_v\?select=slug,updated_at&is_visible=eq\.true/);
  assert.match(prerender,/"\/directory\/residences"/);
 });
 
