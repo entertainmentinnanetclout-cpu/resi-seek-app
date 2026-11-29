@@ -44,7 +44,7 @@ export default function StudentHousingJourney(){
   if(failed)setError("Some accommodation records could not be refreshed. Your saved requests are unchanged; retry to load the latest status.");
   const ids=[...new Set([...applications,...savedReservations].map(x=>x.residence_id).filter((x):x is string=>Boolean(x)))].slice(0,120);
   if(ids.length){
-   const {data}=await supabase.from("reskonnect_public_catalog_v").select("id,name,slug,image_url,cover_image_url").in("id",ids);
+   const {data}=await (supabase as any).from("reskonnect_public_catalog_v").select("id,name,slug,image_url,cover_image_url").in("id",ids);
    if(data)setResidences(Object.fromEntries((data as Residence[]).map(r=>[r.id,r])));
   }
   setLoading(false);
