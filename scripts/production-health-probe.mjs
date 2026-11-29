@@ -26,6 +26,8 @@ function readPublicKey() {
 
 const publicKey = readPublicKey();
 const checks = [
+  { name:"Guest residence catalogue contains real listings without exact locations",url:SUPABASE+"/rest/v1/reskonnect_public_catalog_v?select=id,name,address,city,canonical_city,province,latitude,longitude,raw_address,canonical_address,google_maps_url&is_visible=eq.true&limit=1000",headers:{apikey:publicKey,Authorization:"Bearer "+publicKey,Accept:"application/json"},check:body=>{try{const rows=JSON.parse(body);return Array.isArray(rows)&&rows.length>0&&rows.every(r=>r.id&&r.name&&r.address===(r.canonical_city||r.city||r.province||"South Africa")&&[r.latitude,r.longitude,r.raw_address,r.canonical_address,r.google_maps_url].every(v=>v==null));}catch{return false;}} },
+  { name:"Raw residence location API rejects guest reads",url:SUPABASE+"/rest/v1/residences?select=id,latitude,longitude&limit=1",headers:{apikey:publicKey,Authorization:"Bearer "+publicKey,Accept:"application/json"},check:body=>{try{return JSON.parse(body).length===0;}catch{return false;}} },
   { name: "Vercel production site", url: ORIGIN + "/", headers: { Accept: "text/html" }, check: () => true },
   { name: "Supabase Auth process", url: SUPABASE + "/auth/v1/health", headers: { apikey: publicKey }, check: (body) => {
     try { return typeof JSON.parse(body).name === "string"; } catch { return false; }
@@ -69,5 +71,5 @@ if (failures) {
   console.error(failures + " infrastructure health check(s) failed. Check Supabase status, Auth and database logs.");
   process.exitCode = 1;
 } else {
-  console.log("All three non-mutating infrastructure liveness checks passed. User login is NOT certified by these probes.");
+  console.log("All non-mutating infrastructure liveness checks passed. User login is NOT certified by these probes.");
 }
