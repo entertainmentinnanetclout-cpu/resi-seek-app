@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
+import AccountUnlockCard from "@/components/auth/AccountUnlockCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { graphicsBudget } from "@/lib/devicePerformance";
@@ -19,7 +20,8 @@ type Mode = "twin" | "tour" | "rooms";
 export default function ImmersiveResidence() {
   const { slug = "" } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user,isLoading:authLoading } = useAuth();
+  const signedIn=!!user&&!user.is_anonymous&&!authLoading;
   const [residence, setResidence] = useState<any>(null);
   const [media, setMedia] = useState<any[]>([]);
   const [twin, setTwin] = useState<any>(null);
@@ -34,11 +36,12 @@ export default function ImmersiveResidence() {
 
   useEffect(() => {
     let active = true;
+    if(!signedIn){setResidence(null);setMedia([]);setTwin(null);setFloors([]);setRooms([]);setV2Tour(null);setLoading(false);return;}
     (async () => {
       setLoading(true);
       const db = supabase as any;
-      let res = await db.from("reskonnect_public_catalog_v").select("*").eq("slug", slug).maybeSingle();
-      if (!res.data) res = await db.from("reskonnect_public_catalog_v").select("*").eq("id", slug).maybeSingle();
+      let res = await db.from("residences").select("*").eq("slug", slug).maybeSingle();
+      if (!res.data) res = await db.from("residences").select("*").eq("id", slug).maybeSingle();
       if (!active) return;
       if (!res.data) { setLoading(false); return; }
       setResidence(res.data);
@@ -54,7 +57,7 @@ export default function ImmersiveResidence() {
       setMedia(m.data || []); setTwin(d.data || null); setFloors(f.data || []); setRooms(r.data || []); setV2Tour(published.data || null); setLoading(false);
     })();
     return () => { active = false; };
-  }, [slug]);
+  }, [slug,signedIn]);
 
   const tour = useMemo(() => media.find((m) => m.media_type === "tour_360")?.url || residence?.virtual_tour_url || null, [media, residence]);
   const images = useMemo(() => media.filter((m) => m.media_type === "photo").map((m) => m.url), [media]);
@@ -74,6 +77,7 @@ export default function ImmersiveResidence() {
     finally { setHoldingId(null); }
   };
 
+  if (!signedIn) return <main className="grid min-h-screen place-items-center bg-gradient-to-br from-background via-muted/30 to-background p-4"><div className="w-full max-w-md space-y-3"><AccountUnlockCard feature="tour" always/><Button variant="outline" className="w-full" asChild><Link to={`/find-my-res/${encodeURIComponent(slug)}`}>Continue browsing</Link></Button></div></main>;
   if (loading) return <div className="grid min-h-screen place-items-center bg-background"><div className="text-center"><div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" /><p className="mt-3 text-sm text-muted-foreground">Building your immersive residence view…</p></div></div>;
   if (!residence) return <div className="grid min-h-screen place-items-center p-6"><div className="text-center"><Building2 className="mx-auto h-12 w-12 text-muted-foreground" /><h1 className="mt-4 text-2xl font-black">Residence not found</h1><Button asChild className="mt-4"><Link to="/findmyres">Back to Find My Res</Link></Button></div></div>;
 
