@@ -24,7 +24,7 @@ export default function PublicPartnerProfile(){
   const allowed=(approved.data||[]) as {scope_kind:string;scope_value:string}[];
   const residenceIds=allowed.filter(s=>s.scope_kind==='residence').map(s=>s.scope_value);
   const residenceNames:string[]=[];
-  if(data.kind==='residence'&&residenceIds.length){const names=await(supabase as any).from('residences').select('name').in('id',residenceIds).eq('is_visible',true).limit(40);if(!live)return;for(const r of names.data||[])residenceNames.push(r.name);}
+  if(data.kind==='residence'&&residenceIds.length){const names=await(supabase as any).from("reskonnect_public_catalog_v").select('name').in('id',residenceIds).eq('is_visible',true).limit(40);if(!live)return;for(const r of names.data||[])residenceNames.push(r.name);}
   setProfile(data);setScopes([...allowed.filter(s=>s.scope_kind!=='residence').map(s=>s.scope_value),...residenceNames]);
   setLink(data.kind==='application'&&legacy.data?.slug?`/creator-assist/${legacy.data.slug}`:data.kind==='residence'&&referral.data?.code?`/r/${referral.data.code}`:'');setLoading(false);
  })();return()=>{live=false;};},[slug]);
