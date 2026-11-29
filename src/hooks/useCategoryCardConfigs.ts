@@ -150,8 +150,7 @@ export const useCategoryCardConfigs = () => {
   const residencesQuery = useQuery({
     queryKey: ["category_card_residence_pool"],
     queryFn: async (): Promise<ResidenceLite[]> => {
-      const { data, error } = await supabase
-        .from("residences")
+      const { data, error } = await (supabase as any).from("reskonnect_public_catalog_v")
         .select(
           "id,name,campus,address,price,available_spots,image_url,images,accepts_university,accepts_tvet,accepts_private,accepts_nsfas,institution_tags"
         )
