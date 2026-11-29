@@ -17,6 +17,7 @@ import { getAuthErrorMessage, isTemporaryAuthServiceError } from "@/lib/authErro
 import { TUT_CAMPUSES } from "@/lib/campuses";
 import { attachReferralToUser } from "@/lib/referrals/referralApi";
 import { clearPendingApplication, clearPendingRecruiter, readPendingApplication, readPendingRecruiter, readReferral } from "@/lib/referrals/referralStorage";
+import {isUnlockFeature,unlockFeatures} from "@/components/auth/AccountUnlockCard";
 import GoogleLogo from "@/components/auth/GoogleLogo";
 import { clearWeakPassword, rememberWeakPassword } from "@/lib/passwordSecurity";
 import PasswordReset from "@/pages/PasswordReset";
@@ -99,6 +100,8 @@ const Auth = () => {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaEpoch, setCaptchaEpoch] = useState(0);
   const returnTo = safeLocalReturnPath(searchParams.get("returnTo"));
+  const requestedUnlock=searchParams.get("unlock");
+  const unlock=isUnlockFeature(requestedUnlock)?unlockFeatures[requestedUnlock]:null;
   const refCode = searchParams.get("ref");
   const isPasswordRecovery = searchParams.get("mode") === "password-reset";
   const isNativeShell = typeof window !== "undefined" && Boolean((window as any).Capacitor?.isNativePlatform?.());
@@ -221,7 +224,7 @@ const Auth = () => {
         const { data, error: signupError } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${publicAuthOrigin}/auth`, data: metadata, ...requireAuthCaptchaToken(captchaToken) },
+          options: { emailRedirectTo: `${publicAuthOrigin}/auth${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`, data: metadata, ...requireAuthCaptchaToken(captchaToken) },
         });
         if (signupError) throw signupError;
 
@@ -324,6 +327,7 @@ const Auth = () => {
       <SEO title="Sign In or Create Account | ResKonnect" description="Access accommodation, applications, reservations and opportunities through your ResKonnect account." />
       <div className="mx-auto w-full max-w-md">
         <div className="text-center"><img src={BRAND.logos.full} alt={BRAND.name} className="mx-auto h-16 w-auto object-contain" /><h1 className="mt-6 text-3xl font-black">{isLogin ? "Sign in to ResKonnect" : "Create your ResKonnect account"}</h1><p className="mt-2 text-sm text-muted-foreground">Accommodation, applications and opportunity — connected.</p></div>
+        {unlock&&<div className="mt-5 rounded-2xl border border-blue-400/25 bg-gradient-to-br from-[#0b2345] via-[#194779] to-[#0b1c37] p-4 text-white"><p className="text-xs font-bold uppercase tracking-widest text-amber-200">Free account</p><p className="mt-1 font-black">{unlock.title}</p><p className="mt-1 text-sm text-blue-100">{unlock.description}</p></div>}
         <AccountPortals />
         {user && accessError && (
           <div role="alert" className="mt-5 space-y-3 rounded-xl border border-amber-300/70 bg-amber-50 p-4 text-sm text-amber-950">
@@ -334,7 +338,7 @@ const Auth = () => {
             <p className="text-xs">You can also sign in with another account below. Private dashboards will remain protected until permission checks succeed.</p>
           </div>
         )}
-        <Card className="mt-7 shadow-xl"><CardContent className="p-6 sm:p-8">
+        <Card className="mt-7 shadow-xl bg-gradient-to-br from-background via-card to-muted/40"><CardContent className="p-6 sm:p-8">
           {error && <div role="alert" className={serviceUnavailable ? "mb-4 space-y-2 rounded-lg border border-amber-400/70 bg-amber-50 p-3 text-sm text-amber-950" : "mb-4 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"}>
             {serviceUnavailable && <p className="font-bold">Authentication service temporarily unavailable</p>}
             <p>{error}</p>
@@ -342,6 +346,32 @@ const Auth = () => {
               ? "A server error does not mean you need a new account or password reset. Retry when the service responds."
               : "Registration could have completed even if the response failed. Check your email before submitting another registration."}</p>}
           </div>}
+          {!isNativeShell && <>
+            <Button
+              type="button"
+              variant="outline"
+              className="group relative h-12 w-full overflow-hidden border-amber-300/70 bg-gradient-to-r from-white via-amber-50/60 to-white text-slate-900 shadow-[0_12px_34px_rgba(146,104,18,0.10)] transition-all hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-[0_16px_40px_rgba(146,104,18,0.16)] dark:border-amber-500/30 dark:from-slate-950 dark:via-amber-950/20 dark:to-slate-950 dark:text-white"
+              onClick={handleGoogleLogin}
+              disabled={isLoading}
+            >
+              <span className="absolute left-3 flex h-8 w-8 items-center justify-center rounded-xl border bg-white shadow-sm">
+                {isLoading ? <Loader2 className="h-4 w-4 animate-spin text-slate-600" /> : <GoogleLogo className="h-5 w-5" />}
+              </span>
+              <span className="font-black">{isLogin ? "Continue with Google" : "Create account with Google"}</span>
+              <span className="absolute right-3 hidden items-center gap-1 rounded-full border border-amber-300/70 bg-amber-100/80 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-amber-900 sm:flex dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+                <ShieldCheck className="h-3 w-3" /> Premium
+              </span>
+            </Button>
+            <p className="mt-2 text-center text-[11px] leading-relaxed text-muted-foreground">
+              Google verifies your email identity. ResKonnect then collects only the contact and student details needed for your services.
+            </p>
+            <div className="relative my-5">
+              <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
+              <div className="relative flex justify-center text-xs font-semibold uppercase tracking-[0.14em]">
+                <span className="bg-card px-3 text-muted-foreground">Or continue with email</span>
+              </div>
+            </div>
+          </>}
           <form onSubmit={handleSubmit} className="space-y-5">
             {!isLogin && <div className="space-y-2"><Label htmlFor="fullName">Full name *</Label><Input id="fullName" name="fullName" required autoComplete="name" placeholder="Your full name" /></div>}
             <div className="space-y-2"><Label htmlFor="email">Email address *</Label><Input id="email" name="email" type="email" autoComplete="email" required placeholder="you@example.com" value={emailValue} onChange={(event) => setEmailValue(event.target.value)} /></div>
@@ -375,32 +405,6 @@ const Auth = () => {
             <Button type="submit" className="w-full" disabled={isLoading}>{isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{isLogin ? "Sign In" : "Create Account"}</Button>
           </form>
 
-          {!isNativeShell && <>
-            <div className="relative my-5">
-              <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
-              <div className="relative flex justify-center text-xs font-semibold uppercase tracking-[0.14em]">
-                <span className="bg-card px-3 text-muted-foreground">Or continue securely</span>
-              </div>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              className="group relative h-12 w-full overflow-hidden border-amber-300/70 bg-gradient-to-r from-white via-amber-50/60 to-white text-slate-900 shadow-[0_12px_34px_rgba(146,104,18,0.10)] transition-all hover:-translate-y-0.5 hover:border-amber-400 hover:shadow-[0_16px_40px_rgba(146,104,18,0.16)] dark:border-amber-500/30 dark:from-slate-950 dark:via-amber-950/20 dark:to-slate-950 dark:text-white"
-              onClick={handleGoogleLogin}
-              disabled={isLoading}
-            >
-              <span className="absolute left-3 flex h-8 w-8 items-center justify-center rounded-xl border bg-white shadow-sm">
-                {isLoading ? <Loader2 className="h-4 w-4 animate-spin text-slate-600" /> : <GoogleLogo className="h-5 w-5" />}
-              </span>
-              <span className="font-black">{isLogin ? "Continue with Google" : "Create account with Google"}</span>
-              <span className="absolute right-3 hidden items-center gap-1 rounded-full border border-amber-300/70 bg-amber-100/80 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-amber-900 sm:flex dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
-                <ShieldCheck className="h-3 w-3" /> Premium
-              </span>
-            </Button>
-            <p className="mt-2 text-center text-[11px] leading-relaxed text-muted-foreground">
-              Google verifies your email identity. ResKonnect then collects only the contact and student details needed for your services.
-            </p>
-          </>}
           <button type="button" onClick={() => { setIsLogin((v) => !v); setError(null); setCaptchaToken(null); setCaptchaEpoch((epoch) => epoch + 1); }} className="mt-5 w-full text-center text-sm font-semibold text-primary hover:underline">{isLogin ? "New here? Create an account" : "Already have an account? Sign in"}</button>
         </CardContent></Card>
         <p className="mt-6 text-center text-xs text-muted-foreground">{BRAND.tagline}</p>
