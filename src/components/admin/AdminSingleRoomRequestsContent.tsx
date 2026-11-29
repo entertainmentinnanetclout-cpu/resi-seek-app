@@ -26,8 +26,10 @@ export default function AdminSingleRoomRequestsContent(){
  const [search,setSearch]=useState("");
  const [status,setStatus]=useState("all");
  const [year,setYear]=useState("all");
+ const [residences,setResidences]=useState<{id:string;name:string}[]>([]);
+ useEffect(()=>{void (supabase as any).from("residences").select("id,name").order("name").then(({data,error}:any)=>{if(!error)setResidences(data||[]);else toast.error("Could not load residences for matching");});},[]);
  const [activeId,setActiveId]=useState<string|null>(null);
- const [drafts,setDrafts]=useState<Record<string,{status:string;staff_response:string;confirmed:boolean}>>({});
+ const [drafts,setDrafts]=useState<Record<string,{status:string;staff_response:string;matched_residence_id:string;confirmed:boolean}>>({});
  const load=useCallback(async()=>{
    setLoading(true);
    try{
@@ -51,8 +53,8 @@ export default function AdminSingleRoomRequestsContent(){
  }),[rows,search,status,year]);
  const years=[...new Set(rows.map(r=>r.academic_year))].sort((a,b)=>b-a);
  const update=async(row:RoomRequest)=>{
-   const draft=drafts[row.id]||{status:row.status,staff_response:row.staff_response,confirmed:false};
-   if(["matched","placed"].includes(draft.status)&&!draft.confirmed){
+   const draft=drafts[row.id]||{status:row.status,staff_response:row.staff_response||"",matched_residence_id:row.matched_residence_id||"",confirmed:false};
+   if(["matched","placed"].includes(draft.status)&&(!draft.confirmed||!draft.matched_residence_id)){
      toast.error("Confirm a real single-room match and the student-visible next step before marking matched or placed.");return;
    }
    if(draft.status!=="withdrawn"&&!draft.staff_response.trim()){
@@ -61,7 +63,7 @@ export default function AdminSingleRoomRequestsContent(){
    setActiveId(row.id);
    try{
      const {error:err}=await (supabase as any).from("single_room_waitlist")
-       .update({status:draft.status,staff_response:draft.staff_response.trim(),updated_at:new Date().toISOString()})
+       .update({status:draft.status,staff_response:draft.staff_response.trim(),matched_residence_id:draft.matched_residence_id||null,updated_at:new Date().toISOString()})
        .eq("id",row.id).select("id").single();
      if(err)throw err;
      toast.success("Single-room request updated");
@@ -94,7 +96,7 @@ export default function AdminSingleRoomRequestsContent(){
    {!loading&&!filtered.length&&<div className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">No requests match these filters.</div>}
    <div className="grid gap-4 lg:grid-cols-2">
      {filtered.map(row=>{
-       const draft=drafts[row.id]||{status:row.status,staff_response:row.staff_response||"",confirmed:false};
+       const draft=drafts[row.id]||{status:row.status,staff_response:row.staff_response||"",matched_residence_id:row.matched_residence_id||"",confirmed:false};
        const set=(patch:Partial<typeof draft>)=>setDrafts(d=>({...d,[row.id]:{...draft,...patch}}));
        return <article key={row.id} className="min-w-0 space-y-3 rounded-3xl border bg-card p-4 shadow-sm sm:p-5">
          <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="truncate text-lg font-black">{row.full_name}</h3><p className="text-xs text-muted-foreground">{row.academic_year} · {period(row.semester)} · {row.campus}</p></div><Badge variant={row.status==="withdrawn"?"secondary":"outline"}>{format(row.status)}</Badge></div>
@@ -106,6 +108,7 @@ export default function AdminSingleRoomRequestsContent(){
              <select id={`single-status-${row.id}`} value={draft.status} onChange={e=>set({status:e.target.value,confirmed:false})} className="w-full rounded-lg border bg-background p-2 text-sm">{statuses.map(s=><option key={s} value={s}>{format(s)}</option>)}</select></div>
            <div className="space-y-1"><label className="text-xs font-bold" htmlFor={`single-reply-${row.id}`}>Student-visible response</label><Textarea id={`single-reply-${row.id}`} rows={2} maxLength={5000} value={draft.staff_response} onChange={e=>set({staff_response:e.target.value})}/></div>
          </div>
+         {["matched","placed"].includes(draft.status)&&<div className="space-y-1"><label className="text-xs font-bold">Matched residence (required)</label><Select value={draft.matched_residence_id||"none"} onValueChange={v=>set({matched_residence_id:v==="none"?"":v,confirmed:false})}><SelectTrigger><SelectValue placeholder="Choose the verified residence"/></SelectTrigger><SelectContent><SelectItem value="none">Select residence</SelectItem>{residences.map(r=><SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select></div>}
          {["matched","placed"].includes(draft.status)&&<label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={draft.confirmed} onChange={e=>set({confirmed:e.target.checked})}/>I have verified this is a single-room option and will communicate the actual next steps.</label>}
          <div className="flex flex-wrap items-center justify-between gap-2">
            <Button size="sm" disabled={activeId===row.id} onClick={()=>void update(row)}>{activeId===row.id?"Saving…":"Save student update"}</Button>
