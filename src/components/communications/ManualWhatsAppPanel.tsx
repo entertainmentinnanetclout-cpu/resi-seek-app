@@ -6,7 +6,7 @@ import {Button} from "@/components/ui/button";
 import {Checkbox} from "@/components/ui/checkbox";
 import {Textarea} from "@/components/ui/textarea";
 
-type Kind="application"|"reservation"|"housing_lead"|"support_enquiry";
+type Kind="application"|"reservation"|"housing_lead"|"support_enquiry"|"single_room";
 type ManualPreview={
  subject:string;message:string;template_name:string;recommended_template:string;preview_hash:string;
  case:{status:string;document_signal:{stage:string};label:string;reference:string};
