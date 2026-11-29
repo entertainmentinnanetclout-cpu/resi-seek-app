@@ -214,7 +214,7 @@ export function exactCampusSearch(query:string,type?:InstitutionTypeKey):CampusO
  const q=campusSearchText(query);
  if(!q)return undefined;
  const options=getDiscoveryCampusOptions(type);
- const direct=options.filter(c=>[c.value,c.label].some(s=>campusSearchText(s)===q));
+ const direct=options.filter(c=>[c.value,c.label,c.label.replace(/\s*\([^)]*\)\s*$/,"")].some(s=>campusSearchText(s)===q));
  if(direct.length===1)return direct[0];
  const aliases=options.filter(c=>c.aliases?.some(a=>campusSearchText(a)===q));
  return aliases.length===1?aliases[0]:undefined;
