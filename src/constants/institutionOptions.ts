@@ -49,6 +49,9 @@ export const UNIVERSITIES: InstitutionOption[] = [
       { value: "Hillcrest", label: "UP Hillcrest", aliases: ["hillcrest"] },
       { value: "Groenkloof", label: "UP Groenkloof", aliases: ["groenkloof"] },
       { value: "Prinshof", label: "UP Prinshof", aliases: ["prinshof"] },
+      { value: "UP Mamelodi", label: "UP Mamelodi", aliases: ["mamelodi"] },
+      { value: "Onderstepoort", label: "UP Onderstepoort", aliases: ["onderstepoort"] },
+      { value: "UP GIBS", label: "UP Gordon Institute of Business Science (GIBS)", aliases: ["gibs", "illovo"] },
     ],
   },
   {
@@ -136,7 +139,7 @@ export const GENERIC_AREAS: CampusOption[] = [
   { value: "Sunnyside", label: "Sunnyside" },
   { value: "Arcadia", label: "Arcadia" },
   { value: "Atteridgeville", label: "Atteridgeville" },
-  { value: "Soshanguve", label: "Soshanguve" },
+  { value: "Soshanguve", label: "Soshanguve", aliases:["sosha","sosh"] },
   { value: "Ga-Rankuwa", label: "Ga-Rankuwa" },
   { value: "Mamelodi", label: "Mamelodi" },
   { value: "Centurion", label: "Centurion" },
