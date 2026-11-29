@@ -5,6 +5,11 @@ import {type EmailSession,validEmail,recipientHint} from "./context.ts";
 const statusIs=(value:string,wanted:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g,"_")===wanted;
 export function assertTemplateIsFactual(ctx:CaseContext,key:TemplateKey){
  const selected=key==="smart"?smartTemplate(ctx):key;
+ if(ctx.kind==="single_room"){
+  if(selected!=="status_update")throw Error("Use the factual single-room status confirmation template");
+  if(["matched","placed"].includes(ctx.status)&&(!ctx.residenceId||!ctx.staffResponse?.trim()))throw Error("Record the matched residence and student-visible instructions before confirming a single room");
+  return selected;
+ }
  if(selected==="triage_received"||selected==="triage_under_review"){
   if(ctx.kind!=="application"&&ctx.kind!=="reservation")throw Error("Triage messages are for applications and reservations only");
   if(["approved","rejected","withdrawn","confirmed","cancelled"].some(s=>statusIs(ctx.status,s)))
@@ -38,7 +43,7 @@ export async function previewPacket(s:EmailSession,ctx:CaseContext,key:TemplateK
  const resolved=assertTemplateIsFactual(ctx,key);
  const fixedTriage=["triage_received","triage_under_review"].includes(resolved);
  if(fixedTriage&&note.trim())throw Error("Receipt/review-start templates are fixed wording: no unverified decision notes");
- const {data:custom,error}=fixedTriage?{data:null,error:null}:await s.db.from("reskonnect_email_templates")
+ const {data:custom,error}=fixedTriage||ctx.kind==="single_room"?{data:null,error:null}:await s.db.from("reskonnect_email_templates")
   .select("subject_template,body_template").eq("owner_user_id",s.actor)
   .eq("target_kind",ctx.kind).eq("template_key",resolved).maybeSingle();
  if(error)throw Error("Saved template could not be loaded");
@@ -90,7 +95,7 @@ export async function sendOne(s:EmailSession,ctx:CaseContext,key:TemplateKey,not
    // before its optional case-status sync. Reconciliation is idempotent and
    // never sends Gmail a second time.
    let recoveredSync:null|{applied:boolean;reason:string}=null;
-   if(existing.provider_message_id){
+   if(existing.provider_message_id&&ctx.kind!=="single_room"){
     try{
      const {data,error}=await s.db.rpc("rk_email_sync_after_send",{p_email_id:existing.id});
      if(!error)recoveredSync=data;
@@ -195,7 +200,7 @@ export async function sendOne(s:EmailSession,ctx:CaseContext,key:TemplateKey,not
  // recorded placement decisions. A failure here must not turn accepted Gmail
  // delivery into a failed email or an automatic resend.
  let statusSync:{applied:boolean;reason:string;old_status?:string;new_status?:string}|null=null;
- if(providerId){
+ if(providerId&&ctx.kind!=="single_room"){
   try{
    const {data,error}=await s.db.rpc("rk_email_sync_after_send",{p_email_id:log.id});
    if(error){console.error("Email delivered but case status reconciliation unavailable",error.message);}
