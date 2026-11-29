@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import {useAuth} from '@/contexts/AuthContext';
 import {GUEST_RESIDENCE_VIEW,guestResidence} from '@/lib/residenceGuestPrivacy';
@@ -130,5 +130,6 @@ export const useRealtimeResidences = () => {
   }, [refreshKey,signedIn]);
 
   const refresh = () => setRefreshKey((value) => value + 1);
-  return { residences:signedIn?residences:residences.map(guestResidence), loading, error, refresh };
+  const safeResidences=useMemo(()=>signedIn?residences:residences.map(guestResidence),[signedIn,residences]);
+  return { residences:safeResidences, loading, error, refresh };
 };
