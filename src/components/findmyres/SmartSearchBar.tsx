@@ -56,8 +56,8 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
             <button type="button" onClick={() => navigateOverlay("discovery")} className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-black text-white transition hover:bg-white/20"><WandSparkles className="h-3.5 w-3.5" />Smart matching</button>
             <button type="button" onClick={() => navigateOverlay("map")} className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-black text-white transition hover:bg-white/20"><MapPinned className="h-3.5 w-3.5" />Map & 3D tools</button>
           </div>
-          <h1 className="mb-2 text-4xl font-black tracking-tight text-white sm:text-5xl">Find your student space. <span className="text-[#f5b32f]">Powered by ResKonnect.</span></h1>
-          <p className="mx-auto mt-3 max-w-3xl text-sm leading-7 text-white/80 sm:text-base">ResKonnect Living connects campus-area accommodation searches with real listing details, budget filters, ResMap and our AI-assisted finder. Compare options and move forward from one place.</p>
+          <h1 className="mb-2 text-4xl font-black tracking-tight text-white sm:text-5xl">Find accommodation <span className="text-[#f5b32f]">by campus.</span></h1>
+          <p className="mx-auto mt-3 max-w-3xl text-sm leading-7 text-white/80 sm:text-base">Choose your campus or city, compare student accommodation and filter by budget, funding and room type.</p>
         </div>
         <div className="rk-glass-panel space-y-4 rounded-[24px] p-4 text-[#071326] sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row">
@@ -73,7 +73,7 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
               </Button>
             </div>
             <Select value={filters.city} onValueChange={v=>updateFilter("city",v)}><SelectTrigger className="h-12 sm:w-48" aria-label="Filter by city"><SelectValue placeholder="All cities"/></SelectTrigger><SelectContent><SelectItem value="all">All cities</SelectItem>{cityOptions.map(city=><SelectItem key={city} value={city}>{city}</SelectItem>)}</SelectContent></Select>
-            <Select value={filters.campus} onValueChange={(v) => updateFilter("campus", v)}><SelectTrigger className="h-12 sm:w-56"><SelectValue placeholder="Area / campus" /></SelectTrigger><SelectContent><SelectItem value="all">All Areas</SelectItem>{getCampusOptions(filters.institutionType ?? (filters.audience === "tvet" ? "tvet" : filters.audience === "university" ? "university" : undefined)).map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent></Select>
+            <Select value={filters.campus} onValueChange={(v) => updateFilter("campus", v)}><SelectTrigger className="h-12 sm:w-56" aria-label="Find accommodation by campus"><SelectValue placeholder="Choose your campus" /></SelectTrigger><SelectContent><SelectItem value="all">All campuses / areas</SelectItem>{getCampusOptions(filters.institutionType ?? (filters.audience === "tvet" ? "tvet" : filters.audience === "university" ? "university" : undefined)).map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent></Select>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="space-y-2"><Label className="text-xs font-medium text-muted-foreground">Budget: R{filters.priceMin.toLocaleString()} – R{filters.priceMax.toLocaleString()}</Label><Slider min={0} max={10000} step={250} value={[filters.priceMax]} onValueChange={([val]) => updateFilter("priceMax", val)} /></div>
