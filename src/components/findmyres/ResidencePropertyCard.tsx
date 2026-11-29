@@ -36,7 +36,8 @@ const feeText = (value: any) => Number(value) > 0 ? money(Number(value)) : null;
 
 export function ResidencePropertyCard({ residence, onApply, matchScore, rating, accredited=false, nsfasAccredited=false }: ResidencePropertyCardProps) {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user,isLoading:authLoading } = useAuth();
+  const signedIn=!!user&&!user.is_anonymous&&!authLoading;
   const [reservationOpen, setReservationOpen] = useState(false);
   const [fundingType, setFundingType] = useState("undecided");
   const [roomPreference, setRoomPreference] = useState("");
@@ -147,7 +148,7 @@ export function ResidencePropertyCard({ residence, onApply, matchScore, rating, 
         <h3 className="line-clamp-2 text-lg font-black tracking-tight">{residence.name}</h3>
         <ResidenceInstitutionBadges residence={residence} compact maxVisible={6}/>
         {rating&&rating.count>0?<p className="flex items-center gap-1.5 text-xs"><span className="font-black text-amber-700">★ {rating.average.toFixed(1)}</span><span className="text-muted-foreground">({rating.count} student {rating.count===1?"review":"reviews"})</span></p>:null}
-        <div className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="line-clamp-1 min-w-0">{residence.place_label || residence.address || residence.campus}</span>{distance !== null && <span className="ml-auto shrink-0 text-xs font-medium text-coral">{distance}km</span>}</div>
+        <div className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="line-clamp-1 min-w-0">{signedIn?residence.place_label||residence.address||residence.campus:residence.canonical_city||residence.city||residence.province||"South Africa"}</span>{signedIn && distance !== null && <span className="ml-auto shrink-0 text-xs font-medium text-coral">{distance}km</span>}</div>
         <div onClick={(event) => event.stopPropagation()} className="min-w-0 overflow-hidden rounded-xl"><ResidenceMapPreview name={residence.name} address={residence.address} latitude={residence.latitude} longitude={residence.longitude} /></div>
         <div className="flex flex-wrap gap-1.5">{roomTypes.slice(0, 4).map((type) => <Badge key={type} className="border border-violet/30 bg-violet/10 text-xs capitalize text-violet"><Bed className="mr-1 h-3 w-3" />{type}</Badge>)}{(singlesAvailable > 0 || hasSingles) && <Badge className="border border-mint/40 bg-mint/15 text-xs text-mint">{singlesAvailable > 0 ? `${singlesAvailable} Singles` : "Singles"}</Badge>}{residence.gender && <Badge className="border border-pink/30 bg-pink/10 text-xs capitalize text-pink">{residence.gender}</Badge>}</div>
         {(residence.is_furnished || residence.has_wifi || residence.has_parking) && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">{residence.is_furnished && <span className="flex items-center gap-1"><Sofa className="h-3.5 w-3.5" />Furnished</span>}{residence.has_wifi && <span className="flex items-center gap-1"><Wifi className="h-3.5 w-3.5" />WiFi</span>}{residence.has_parking && <span className="flex items-center gap-1"><Car className="h-3.5 w-3.5" />Parking</span>}</div>}
