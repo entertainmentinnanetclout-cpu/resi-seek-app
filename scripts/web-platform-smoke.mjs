@@ -85,7 +85,7 @@ const profiles = [
   },
 ];
 
-async function fulfillSupabase(route) {
+async function fulfillSupabase(route, authUnavailable = false) {
   const url = new URL(route.request().url());
   const path = url.pathname;
   const origin = route.request().headers().origin || "http://127.0.0.1:8092";
@@ -100,6 +100,7 @@ async function fulfillSupabase(route) {
   if (route.request().method() === "OPTIONS") {
     return route.fulfill({ status: 204, headers: corsHeaders, body: "" });
   }
+  if (authUnavailable && path.includes("/auth/v1/")) return route.fulfill({status:503,contentType:"application/json",headers:corsHeaders,body:JSON.stringify({message:"fixture authentication outage"})});
   let body = {};
 
   if (path.includes("/auth/v1/user")) {
@@ -139,13 +140,13 @@ async function fulfillSupabase(route) {
   });
 }
 
-async function mockNetwork(context) {
+async function mockNetwork(context, network) {
   await context.route("**/*", async route => {
     const req = route.request();
     const url = new URL(req.url());
 
     if (url.origin === origin) return route.continue();
-    if (url.hostname.endsWith(".supabase.co")) return fulfillSupabase(route);
+    if (url.hostname.endsWith(".supabase.co")) return fulfillSupabase(route, network.authUnavailable);
 
     if (
       url.hostname.includes("tile.openstreetmap.org") ||
@@ -180,7 +181,8 @@ try {
         serviceWorkers: "block",
         locale: "en-ZA",
       });
-      await mockNetwork(context);
+      const network={authUnavailable:false};
+      await mockNetwork(context,network);
 
       // Use an isolated page per route. WebKit can report aborted dynamic imports
       // from a previous SPA navigation as page errors when the next route begins,
@@ -276,11 +278,15 @@ try {
       await connectivityPage.getByText(/live service is not responding/).waitFor({ timeout: 5_000 });
       await connectivityPage.evaluate(() => window.dispatchEvent(new CustomEvent("rk-network-recovered")));
       await connectivityPage.getByText(/live service is not responding/).waitFor({ state: "detached", timeout: 5_000 });
+      // Keep the mocked Auth endpoint down throughout the unrelated REST recovery.
+      // A genuine recovery of Auth itself would correctly clear the warning.
+      network.authUnavailable=true;
       await connectivityPage.evaluate(() => window.dispatchEvent(new CustomEvent("rk-auth-service-degraded")));
       await connectivityPage.getByText(/sign-in is temporarily unavailable on the server/).waitFor({ timeout: 5_000 });
       // A successful unrelated REST response must not hide an Auth outage.
       await connectivityPage.evaluate(() => window.dispatchEvent(new CustomEvent("rk-network-recovered")));
       await connectivityPage.getByText(/sign-in is temporarily unavailable on the server/).waitFor({ timeout: 5_000 });
+      network.authUnavailable=false;
       await connectivityPage.evaluate(() => window.dispatchEvent(new CustomEvent("rk-auth-service-recovered")));
       await connectivityPage.getByText(/sign-in is temporarily unavailable on the server/).waitFor({ state: "detached", timeout: 5_000 });
       await connectivityPage.close();

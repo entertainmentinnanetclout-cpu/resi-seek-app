@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRealtimeResidences } from "@/hooks/useRealtimeResidences";
+import { exactCampusSearch } from "@/constants/institutionOptions";
 import { useResidenceFilters, isMockResidence } from "@/hooks/useResidenceFilters";
 import {isPromotedResidence,isDirectoryOnlyResidence,sortResidencesForDiscovery} from "@/lib/residenceDiscoveryPolicy";
 import { useResidenceSections } from "@/hooks/useResidenceSections";
@@ -226,7 +227,8 @@ const FindMyRes = () => {
   // Explicit name searches include EVERY published residence; normal browsing
   // promotes only the image-ready or admin-approved residences. All other
   // records remain in the secondary directory, map and canonical detail URLs.
-  const searchingByName=filters.searchQuery.trim().length>0;
+  const campusQuery=exactCampusSearch(filters.searchQuery,filters.institutionType);
+  const searchingByName=filters.searchQuery.trim().length>0&&!campusQuery;
   const normalizedNameQuery=filters.searchQuery.trim().toLocaleLowerCase("en-ZA").replace(/\s+/g," ");
   // A broad place/campus search must not turn all unpartnered directory entries
   // into high-visibility cards. Only matches to an actual residence NAME can
@@ -267,7 +269,7 @@ const FindMyRes = () => {
   return (
     <DashboardLayout>
       <SEO
-        title="ResKonnect Find My Res | Student Accommodation & Room Search"
+        title="Find Accommodation by Campus | ResKonnect Student Accommodation"
         description="Explore student accommodation by area, campus, room type and price. Listing evidence, funding acceptance and verification status are shown separately."
         keywords="TVET accommodation, university student accommodation, private student rentals, NSFAS residence, Pretoria accommodation"
       />
@@ -283,7 +285,7 @@ const FindMyRes = () => {
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <BreadcrumbLink>Find My Res</BreadcrumbLink>
+                <BreadcrumbLink>Find Accommodation by Campus</BreadcrumbLink>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>

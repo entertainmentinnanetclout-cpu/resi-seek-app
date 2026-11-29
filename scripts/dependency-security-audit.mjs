@@ -70,6 +70,8 @@ if (Object.keys(vulnerabilities).length === 0) {
 }
 
 if (new Date() >= EXCEPTION_REVIEW_BEFORE) {
+  // Keep the gate closed but expose the current findings for a real upstream review.
+  console.error(JSON.stringify(full.report, null, 2));
   console.error(
     `Temporary build-tool advisory exception expired on ${EXCEPTION_REVIEW_BEFORE.toISOString().slice(0, 10)}. Review upstream fixes before releasing.`,
   );
