@@ -267,7 +267,7 @@ const FindMyRes = () => {
   return (
     <DashboardLayout>
       <SEO
-        title="ResKonnect Find My Res | Student Accommodation & Room Search"
+        title="Find Accommodation by Campus | ResKonnect Student Accommodation"
         description="Explore student accommodation by area, campus, room type and price. Listing evidence, funding acceptance and verification status are shown separately."
         keywords="TVET accommodation, university student accommodation, private student rentals, NSFAS residence, Pretoria accommodation"
       />
@@ -283,7 +283,7 @@ const FindMyRes = () => {
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <BreadcrumbLink>Find My Res</BreadcrumbLink>
+                <BreadcrumbLink>Find Accommodation by Campus</BreadcrumbLink>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
