@@ -10,8 +10,9 @@ export const FORMATS = {
 export type PackFormat=keyof typeof FORMATS;
 export const FORMAT_COUNT=Object.keys(FORMATS).length;
 let fontReady:Promise<void>|undefined;
+let packFontsLoaded=false;
 export async function loadPackFonts(read=(weight:string)=>fetch("/marketing/fonts/Lato-"+weight+".base64.txt").then(r=>{if(!r.ok)throw new Error("Official Lato font unavailable");return r.text();})){
- if(!fontReady)fontReady=(async()=>{for(const [name,weight] of [["Regular","400"],["Bold","700"],["Black","900"]]){const bytes=Uint8Array.from(atob((await read(name)).trim()),ch=>ch.charCodeAt(0));const face=await new FontFace("RK Pack Lato",bytes,{weight}).load();document.fonts.add(face);}await document.fonts.ready;})().catch(e=>{fontReady=undefined;throw e;});
+ if(!fontReady)fontReady=(async()=>{for(const [name,weight] of [["Regular","400"],["Bold","700"],["Black","900"]]){const bytes=Uint8Array.from(atob((await read(name)).trim()),ch=>ch.charCodeAt(0));const face=await new FontFace("RK Pack Lato",bytes,{weight}).load();document.fonts.add(face);}await document.fonts.ready;packFontsLoaded=true;})().catch(e=>{fontReady=undefined;packFontsLoaded=false;throw e;});
  return fontReady;
 }
 export type PackData={name:string;area:string;campus:string;accent:string;amenities:string[];rooms:string;reservationsOpen:boolean;funding:string;photos:HTMLImageElement[];logo:HTMLImageElement;partner?:HTMLImageElement;focus?:{x:number;y:number};enhance?:boolean};
@@ -59,7 +60,7 @@ export const LAYOUTS:Record<PackFormat,readonly number[]>={
  square:[115,318,77,200,75,125,90],
  instagram:[115,390,94,245,100,185,121],
  tiktok:[120,178,500,120,210,210,100,165,174.77777777777783],
- a4:[115,430,100,280,125,225,139.516129032258],
+ a4:[112,440,104,252,136,230,140.516129032258],
 };
 export function bands(format:PackFormat){
  const spec=FORMATS[format],height=spec.height/spec.width*1000;
@@ -196,7 +197,7 @@ function footer(c:CanvasRenderingContext2D,d:PackData,r:Rect,portrait=false){
  stripes(c,slot(r,855,0,145,r.h));
 }
 export function renderPoster(d:PackData,format:PackFormat){
- if(typeof document.fonts!=="undefined"&&!document.fonts.check('900 32px "RK Pack Lato"'))throw new Error("Load the approved typeface before rendering.");
+ if(typeof document.fonts!=="undefined"&&!packFontsLoaded)throw new Error("Load the approved typeface before rendering.");
  validate(d);const spec=FORMATS[format],{el,c}=canvas(spec.width,spec.height);const h=spec.height/spec.width*1000;c.scale(spec.width/1000,spec.height/h);
  const b=bands(format);header(c,d,b[0]);
  if(format==="tiktok"){
@@ -216,7 +217,7 @@ export function renderPoster(d:PackData,format:PackFormat){
  return el;
 }
 export function renderShowcase(d:PackData,photo:HTMLImageElement,format:"original"|PackFormat="original"){
- if(typeof document.fonts!=="undefined"&&!document.fonts.check('900 32px "RK Pack Lato"'))throw new Error("Load the approved typeface before rendering.");
+ if(typeof document.fonts!=="undefined"&&!packFontsLoaded)throw new Error("Load the approved typeface before rendering.");
  const spec=format==="original"?{width:photo.naturalWidth,height:photo.naturalHeight}:FORMATS[format];
  const {el,c}=canvas(spec.width,spec.height);const h=spec.height/spec.width*1000;c.scale(spec.width/1000,spec.height/h);
  const frame={x:0,y:0,w:1000,h};fill(c,frame,NAVY);put(c,photo,frame,false,undefined,d.enhance);
