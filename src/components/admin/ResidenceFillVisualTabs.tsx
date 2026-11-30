@@ -1,3 +1,4 @@
+import ResidenceMarketingQuickTools from "@/components/admin/ResidenceMarketingQuickTools";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Activity, BedDouble, Building2, CheckCircle2, CircleAlert, Gauge, MailCheck, MessageCircle, RefreshCw, Search } from "lucide-react";
@@ -476,6 +477,7 @@ export default function ResidenceFillVisualTabs({
                             aria-label={`Open ${row.name} communications in the Email Dock`}>
                             <MailCheck className="h-3.5 w-3.5"/>Open Email Dock
                           </Link>
+                          <ResidenceMarketingQuickTools residenceId={row.id} name={row.name}/>
                           <button type="button" onClick={()=>onSelectResidence?.(selected?"all":row.id)}
                             className="text-xs font-semibold text-primary underline-offset-4 hover:underline">
                             {selected?"Show all records":"View residence cases"}
