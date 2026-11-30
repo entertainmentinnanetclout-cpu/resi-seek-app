@@ -1,0 +1,35 @@
+name: Scoped build dependency compatibility
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/scoped-build-dependency-compatibility.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.head_ref == 'reskonnect-locked-residence-pack-studio-20261130'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate scoped patched lock candidate
+        run: |
+          cp package-lock.json /tmp/original-lock.json
+          node --input-type=module -e 'import fs from "node:fs";const p=JSON.parse(fs.readFileSync("package.json","utf8"));Object.assign(p.overrides,{"sucrase":{"glob":"14.0.3"},"workbox-build":{"glob":"14.0.3"},"@typescript-eslint/typescript-estree":{"minimatch":"11.0.1"}});fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\\n");'
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("/tmp/original-lock.json","utf8")),b=JSON.parse(fs.readFileSync("package-lock.json","utf8"));const changes=Object.fromEntries([...new Set([...Object.keys(a.packages),...Object.keys(b.packages)])].filter(k=>JSON.stringify(a.packages[k])!==JSON.stringify(b.packages[k])).map(k=>[k,b.packages[k]??null]));console.log("LOCK_PATCH_START"+JSON.stringify(changes)+"LOCK_PATCH_END");'
+      - run: npm ci --no-fund
+      - run: npm audit --audit-level=low
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-patched-lock
+          path: |
+            package.json
+            package-lock.json
