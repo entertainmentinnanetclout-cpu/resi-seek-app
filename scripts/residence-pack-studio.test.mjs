@@ -48,3 +48,28 @@ assert.ok(src.includes("actualBoundingBoxAscent")&&src.includes("actualBoundingB
 assert.ok(read("src/pages/admin/AdminMediaHub.tsx").includes('<TabsContent value="residence-packs"><ResidencePackStudio'));
 assert.ok(TEMPLATE_VERSION);
 console.log("Residence pack geometry, data safeguards, export dimensions and ZIP checks passed. Real browser golden-image review remains required.");
+
+const nav=await asModule(read("src/lib/marketing/studioNavigation.ts"));
+const id="10000000-0000-4000-8000-000000000001";
+for(const format of nav.MARKETING_FORMATS){
+ const url=new URL(nav.marketingStudioUrl(id,format),"https://www.reskonnect.org");
+ assert.equal(url.pathname,"/admin/corporate-affairs");
+ assert.equal(url.searchParams.get("tab"),"residence-packs");
+ assert.equal(url.searchParams.get("residence"),id);
+ assert.equal(url.searchParams.get("format"),format);
+ assert.equal(nav.corporateAffairsSection(url.searchParams),"public-content");
+}
+assert.equal(nav.corporateAffairsSection(new URLSearchParams()),"social");
+assert.equal(nav.corporateAffairsSection(new URLSearchParams("section=reputation")),"reputation");
+assert.equal(nav.canOpenMarketingStudio(true,[]),true);
+assert.equal(nav.canOpenMarketingStudio(false,["marketing_corporate_affairs"]),true);
+assert.equal(nav.canOpenMarketingStudio(false,["accommodation"]),false);
+assert.equal(nav.canOpenMarketingStudio(false,[]),false);
+const quick=read("src/components/admin/ResidenceMarketingQuickTools.tsx");
+assert.ok(quick.includes("canOpenMarketingStudio")&&quick.includes("Complete marketing ZIP")&&quick.includes('marketingStudioUrl(residenceId,"a4")'));
+for(const file of ["src/pages/admin/AdminResidences.tsx","src/components/admin/ResidenceFillVisualTabs.tsx"])assert.ok(read(file).includes("<ResidenceMarketingQuickTools"));
+assert.ok(read("src/components/admin/AdminLayout.tsx").includes("MARKETING_STUDIO_PATH"));
+assert.ok(read("src/components/admin/AdminOSCommandBar.tsx").includes("MARKETING_STUDIO_PATH"));
+assert.ok(read("src/pages/admin/AdminCorporateAffairs.tsx").includes("corporateAffairsSection(params)"));
+assert.ok(ui.includes('params.get("residence")')&&ui.includes('params.get("format")')&&ui.includes("void select(requestedId)")&&ui.includes("reviewed.length!==FORMAT_COUNT"));
+console.log("Marketing Studio deep links, four formats, role boundaries, residence actions and approval safeguards passed.");
