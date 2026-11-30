@@ -126,11 +126,11 @@ function gallery(c:CanvasRenderingContext2D,d:PackData,r:Rect){
 export function amenityKind(s:string){
  const v=s.toLowerCase();
  if(/transport|shuttle|bus/.test(v))return "bus";
- if(/wi.fi|internet/.test(v))return "wifi";
+ if(/wi[\s-]?fi|internet/.test(v))return "wifi";
  if(/laundry|washing/.test(v))return "laundry";
  if(/cafeteria|canteen|kitchen|meal/.test(v))return "food";
- if(/tv|television/.test(v))return "tv";
  if(/cctv|camera/.test(v))return "camera";
+ if(/\btv\b|television/.test(v))return "tv";
  if(/security|access control/.test(v))return "shield";
  if(/disabil|wheelchair|accessib/.test(v))return "access";
  if(/sport|gym/.test(v))return "sport";
