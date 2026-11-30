@@ -80,7 +80,7 @@ test("Live Hub sitemap supports publishable keys without a forged bearer JWT",as
      calls.push({url,headers:request.headers});
      let rows=[];
      if(url.includes("seo_public_pages_v"))rows=[{path:"/student-accommodation/soshanguve",updated_at:null}];
-     if(url.includes("/residences?"))rows=[{slug:"public-residence",updated_at:null}];
+     if(url.includes("/reskonnect_public_catalog_v?"))rows=[{slug:"public-residence",updated_at:null}];
      if(url.includes("/property_opportunities?"))rows=[{slug:"published-property",updated_at:null}];
      if(url.includes("/public_opportunities?"))rows=[{slug:"public-opportunity",updated_at:null}];
      return {ok:true,json:async()=>rows};
@@ -92,6 +92,8 @@ test("Live Hub sitemap supports publishable keys without a forged bearer JWT",as
      assert.match(output.result().body,/https:\/\/www\.reskonnect\.org/);
    }
    assert.equal(calls.length,4);
+   assert.ok(calls.some(call=>call.url.includes("/reskonnect_public_catalog_v?")),"Residence sitemap must use the public catalogue view");
+   assert.ok(!calls.some(call=>call.url.includes("/rest/v1/residences?")),"Public sitemap must not query private residence rows");
    for(const call of calls){
      assert.ok(call.url.startsWith("https://mefjzkhobkltlbmhusdh.supabase.co/rest/v1/"));
      assert.equal(call.headers.apikey,"sb_publishable_test_fake_for_unit_test");
