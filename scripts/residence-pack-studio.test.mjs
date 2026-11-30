@@ -31,6 +31,8 @@ assert.throws(()=>renderPoster({...fixture,area:"155 Kraai Street"},"square"),/s
 assert.throws(()=>renderPoster({...fixture,photos:[photo]},"square"),/original photos/);
 assert.throws(()=>renderPoster({...fixture,amenities:[""]},"square"),/verified amenities/);
 assert.ok(renderPoster({...fixture,photos:[photo,photo,photo],partner:undefined},"square"));
+const masters=JSON.parse(read("scripts/fixtures/residence-pack-approved-references.json"));
+for(const m of masters.masters){const actual=bands(m.format);const positions=[0,...actual.map(r=>r.y+r.h)];assert.equal(positions.length,m.boundaries.length);positions.forEach((y,i)=>assert.ok(Math.abs(y-m.boundaries[i])<=5,m.name+" reference band drift at "+i));}
 const {packZip}=await asModule(read("src/lib/marketing/packZip.ts"));
 const zip=new Uint8Array(await (await packZip([{name:"manifest.json",blob:new Blob(["{}"])}])).arrayBuffer());
 const dv=new DataView(zip.buffer);
