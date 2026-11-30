@@ -260,3 +260,17 @@ export function photoQuality(d:PackData,format:PackFormat){
 export function exportPng(el:HTMLCanvasElement):Promise<Blob>{
  return new Promise((resolve,reject)=>{try{el.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png");}catch(e){reject(e);}});
 }
+
+// A4 artwork retains the original photograph/shape layer, and embeds actual
+// scalable Lato text at the same measured baseline coordinates as the PNG.
+export function renderPrintSvg(d:PackData){
+ const labels:PrintText[]=[];const master=renderPoster(d,"a4",labels);
+ try{
+ const esc=(s:string)=>s.replace(/[&<>"']/g,v=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[v]!));
+ const fontCss=Object.entries(packFontSources()).map(([weight,data])=>'@font-face{font-family:RKPackLato;src:url(data:font/ttf;base64,'+data+') format("truetype");font-weight:'+weight+';}').join("");
+ const height=FORMATS.a4.height/FORMATS.a4.width*1000;
+ const textLayer=labels.map(t=>'<text x="'+t.x+'" y="'+t.y+'" font-family="RKPackLato" font-size="'+t.size+'" font-weight="'+t.weight+'" fill="'+esc(t.color)+'" xml:space="preserve">'+esc(t.value)+'</text>').join("");
+ const markup='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="210mm" height="297mm" viewBox="0 0 1000 '+height+'"><defs><style>'+fontCss+'</style></defs><image width="1000" height="'+height+'" xlink:href="'+master.toDataURL("image/png")+'" preserveAspectRatio="none"/>'+textLayer+'</svg>';
+ return new Blob([markup],{type:"image/svg+xml"});
+ }finally{master.width=1;master.height=1;}
+}
