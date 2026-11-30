@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {supabase} from "@/integrations/supabase/client";
+import {packZip} from "@/lib/marketing/packZip";
 import {BRAND} from "@/constants/brand";
 import {FORMATS,TEMPLATE_VERSION,loadPackImage,readLocalImage,renderPoster,renderShowcase,exportPng,type PackData,type PackFormat} from "@/lib/marketing/residencePack";
 
@@ -23,6 +24,8 @@ export default function ResidencePackStudio(){
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [preview,setPreview]=useState<string>("");
+ const [previewKind,setPreviewKind]=useState<"poster"|"showcase">("poster");
+ const [progress,setProgress]=useState("");
  const [photoPending,setPhotoPending]=useState(false);
  const runId=useRef(0);
  const previewUrl=useRef("");
@@ -42,7 +45,7 @@ export default function ResidencePackStudio(){
   void load();
   return()=>{active=false;runId.current++;if(previewUrl.current)URL.revokeObjectURL(previewUrl.current);};
  },[]);
- function invalidate(){setApproved(false);setPreview("");if(previewUrl.current){URL.revokeObjectURL(previewUrl.current);previewUrl.current="";}}
+ function invalidate(){setApproved(false);setPreviewKind("poster");setPreview("");if(previewUrl.current){URL.revokeObjectURL(previewUrl.current);previewUrl.current="";}}
  function change<K extends keyof typeof initial>(key:K,value:typeof initial[K]){invalidate();setDraft(d=>({...d,[key]:value}));}
  async function select(id:string){
   const current=++runId.current;const r=list.find(x=>x.id===id);
@@ -76,14 +79,26 @@ export default function ResidencePackStudio(){
   return {name:row.name,...draft,logo,partner,photos};
  }
  function move(i:number){invalidate();setPhotos(old=>[old[i],...old.filter((_,index)=>index!==i)]);}
- async function showPreview(){
+ async function showPreview(kind:"poster"|"showcase"="poster",index=0){
   setError("");setBusy(true);
   try{
-   const blob=await exportPng(renderPoster(data(),format));const url=URL.createObjectURL(blob);
+   const d=data();const blob=await exportPng(kind==="poster"?renderPoster(d,format):renderShowcase(d,d.photos[index],format));const url=URL.createObjectURL(blob);setPreviewKind(kind);
    if(previewUrl.current)URL.revokeObjectURL(previewUrl.current);
    previewUrl.current=url;setPreview(url);setApproved(false);
   }catch(e){setError(e instanceof Error?e.message:"Preview failed");}
   finally{setBusy(false);}
+ }
+ async function downloadPack(){
+  if(!approved||!preview)return;
+  setBusy(true);setError("");setProgress("Rendering all poster formats…");
+  try{
+   const d=data();const entries:{name:string;blob:Blob}[]=[];let bytes=0;
+   const add=(name:string,blob:Blob)=>{bytes+=blob.size;if(bytes>180*1024*1024)throw new Error("Pack exceeds 180 MB. Export fewer photos or individual images.");entries.push({name,blob});};
+   for(const key of Object.keys(FORMATS) as PackFormat[]){const c=renderPoster(d,key);add("posters/"+key+".png",await exportPng(c));c.width=1;c.height=1;}
+   for(let i=0;i<d.photos.length;i++){setProgress("Rendering photo "+(i+1)+" of "+d.photos.length);for(const key of ["original","instagram","tiktok"] as const){const c=renderShowcase(d,d.photos[i],key);add("showcase/"+key+"/photo-"+String(i+1).padStart(2,"0")+".png",await exportPng(c));c.width=1;c.height=1;}}
+   add("manifest.json",new Blob([JSON.stringify({template:TEMPLATE_VERSION,residenceId:row?.id,name:d.name,area:d.area,campus:d.campus,amenities:d.amenities,rooms:d.rooms,reservationsOpen:d.reservationsOpen,formats:FORMATS,sourcePhotoSizes:d.photos.map(p=>[p.naturalWidth,p.naturalHeight])},null,2)],{type:"application/json"}));
+   const blob=await packZip(entries);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=clean(d.name)+"-marketing-pack.zip";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),3000);
+  }catch(e){setError(e instanceof Error?e.message:"Pack export failed");}finally{setBusy(false);setProgress("");}
  }
  async function download(kind:"poster"|"showcase",index=0,showcaseFormat:"original"|PackFormat="original"){
   if(!approved||!preview)return;
@@ -117,14 +132,16 @@ export default function ResidencePackStudio(){
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{photos.map((p,i)=><button type="button" key={i} onClick={()=>move(i)} className="overflow-hidden rounded-md border text-xs"><img src={p.src} alt={"Photo "+(i+1)} className="aspect-square w-full object-cover"/><span>{i===0?"Main photo":"Photo "+(i+1)} · {p.naturalWidth}×{p.naturalHeight}</span></button>)}</div>
     <label className="block space-y-1 text-sm">Export format<select className={field} value={format} onChange={e=>{invalidate();setFormat(e.target.value as PackFormat);}}>{Object.entries(FORMATS).map(([k,v])=><option key={k} value={k}>{v.label} — {v.width}×{v.height}</option>)}</select></label>
     <Button onClick={()=>void showPreview()} disabled={!logo||photos.length<3}>Generate locked preview</Button>
+    {photos.length>0&&<div className="flex flex-wrap gap-2">{photos.map((_,i)=><Button key={i} size="sm" variant="outline" onClick={()=>void showPreview("showcase",i)}>Preview showcase {i+1}</Button>)}</div>}
+    <p className="text-xs text-muted-foreground">Exports retain original photo detail; enlarging a low-resolution photo does not create native 4K detail. Social showcase exports preserve the full frame with navy margins where needed.</p>
    </>}
   </fieldset>
-  {photoPending&&<p role="status">Loading original images…</p>}
+  {photoPending&&<p role="status">Loading original images…</p>}{progress&&<p role="status">{progress}</p>}
   {notice&&<p className="text-sm text-amber-700">{notice}</p>}
   {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
-  {preview&&<div className="space-y-3"><img alt="Exact poster export preview" src={preview} className="mx-auto max-h-[680px] max-w-full object-contain border"/>
+  {preview&&<div className="space-y-3"><img alt={previewKind==="poster"?"Poster export preview":"Showcase export preview"} src={preview} className="mx-auto max-h-[680px] max-w-full object-contain border"/>
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/>I verified the official logos, photos, public area, campus and amenities. Approve this pack for export.</label>
-    <Button disabled={!approved||busy} onClick={()=>void download("poster")}>Download poster PNG</Button>
+    <div className="flex flex-wrap gap-2"><Button disabled={!approved||busy} onClick={()=>void downloadPack()}>Download complete marketing ZIP</Button><Button variant="outline" disabled={!approved||busy} onClick={()=>void download("poster")}>Download poster PNG</Button></div>
     <div className="space-y-2"><h3 className="font-semibold">Individual showcase exports</h3>{photos.map((_,i)=><div key={i} className="flex flex-wrap items-center gap-2"><span className="text-sm">Photo {i+1}</span><Button size="sm" variant="outline" disabled={!approved||busy} onClick={()=>void download("showcase",i)}>Original</Button><Button size="sm" variant="outline" disabled={!approved||busy} onClick={()=>void download("showcase",i,format)}>{FORMATS[format].label}</Button></div>)}</div>
   </div>}
  </section>;
