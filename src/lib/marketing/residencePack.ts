@@ -1,6 +1,6 @@
 import { BRAND } from "@/constants/brand";
 
-export const TEMPLATE_VERSION = "residence-pack-v1.2";
+export const TEMPLATE_VERSION = "residence-pack-v1.3";
 export const FORMATS = {
  square:{width:2000,height:2000,label:"Square · 1:1"},
  instagram:{width:2160,height:2700,label:"Instagram feed · 4:5"},
@@ -11,8 +11,10 @@ export type PackFormat=keyof typeof FORMATS;
 export const FORMAT_COUNT=Object.keys(FORMATS).length;
 let fontReady:Promise<void>|undefined;
 let packFontsLoaded=false;
+const fontSources:Record<string,string>={};
+export function packFontSources(){if(!packFontsLoaded)throw Error("Approved fonts not loaded");return {...fontSources};}
 export async function loadPackFonts(read=(weight:string)=>fetch("/marketing/fonts/Lato-"+weight+".base64.txt").then(r=>{if(!r.ok)throw new Error("Official Lato font unavailable");return r.text();})){
- if(!fontReady)fontReady=(async()=>{for(const [name,weight] of [["Regular","400"],["Bold","700"],["Black","900"]]){const bytes=Uint8Array.from(atob((await read(name)).trim()),ch=>ch.charCodeAt(0));const face=await new FontFace("RK Pack Lato",bytes,{weight}).load();document.fonts.add(face);}await document.fonts.ready;packFontsLoaded=true;})().catch(e=>{fontReady=undefined;packFontsLoaded=false;throw e;});
+ if(!fontReady)fontReady=(async()=>{for(const [name,weight] of [["Regular","400"],["Bold","700"],["Black","900"]]){const base64=(await read(name)).trim();const bytes=Uint8Array.from(atob(base64),ch=>ch.charCodeAt(0));fontSources[weight]=base64;const face=await new FontFace("RK Pack Lato",bytes,{weight}).load();document.fonts.add(face);}await document.fonts.ready;packFontsLoaded=true;})().catch(e=>{fontReady=undefined;packFontsLoaded=false;throw e;});
  return fontReady;
 }
 export type PackData={name:string;area:string;campus:string;accent:string;amenities:string[];rooms:string;reservationsOpen:boolean;funding:string;photos:HTMLImageElement[];logo:HTMLImageElement;partner?:HTMLImageElement;focus?:{x:number;y:number};enhance?:boolean};
@@ -74,6 +76,8 @@ function within(r:Rect,parent:Rect){
 }
 function slot(parent:Rect,x:number,y:number,w:number,h:number){return within({x:parent.x+x,y:parent.y+y,w,h},parent);}
 function put(c:CanvasRenderingContext2D,img:HTMLImageElement,r:Rect,cover=false,focus?:{x:number;y:number},enhance=false){image(c,img,r.x,r.y,r.w,r.h,cover,focus,enhance);}
+export type PrintText={value:string;x:number;y:number;size:number;weight:number;color:string};
+const printText=new WeakMap<CanvasRenderingContext2D,PrintText[]>();
 function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:number,color=NAVY,weight=700,maxLines=1,align:"left"|"center"="left"){
  const s=value.trim();if(!s)return;
  c.textAlign="left";c.textBaseline="alphabetic";
@@ -89,7 +93,7 @@ function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:num
   // Real glyph metrics, including overhang, are checked before drawing.
   const glyphs=ls.map((v,i)=>{const m=c.measureText(v),left=m.actualBoundingBoxLeft||0,right=m.actualBoundingBoxRight||m.width,ascent=m.actualBoundingBoxAscent||n*.78,descent=m.actualBoundingBoxDescent||n*.22;const x=r.x+2+left+(align==="center"?(usable-width(v))/2:0),y=r.y+(r.h-ls.length*step)/2+i*step+(step-ascent-descent)/2+ascent;return {v,x,y,left,right,ascent,descent};});
   if(glyphs.some(g=>g.x-g.left<r.x||g.x+g.right>r.x+r.w||g.y-g.ascent<r.y||g.y+g.descent>r.y+r.h))continue;
-  c.fillStyle=color;glyphs.forEach(g=>c.fillText(g.v,g.x,g.y));return;
+  c.fillStyle=color;const trace=printText.get(c);glyphs.forEach(g=>{if(trace)trace.push({value:g.v,x:g.x,y:g.y,size:n,weight:weight>=900?900:weight>=600?700:400,color});else c.fillText(g.v,g.x,g.y);});return;
  }
  throw new Error("Text cannot fit the approved layout: "+s);
 }
@@ -196,9 +200,10 @@ function footer(c:CanvasRenderingContext2D,d:PackData,r:Rect,portrait=false){
  text(c,BRAND.contact.phone,slot(right,0,right.h*.43,right.w,right.h*.57),35,25,WHITE,900);}
  stripes(c,slot(r,855,0,145,r.h));
 }
-export function renderPoster(d:PackData,format:PackFormat){
+export function renderPoster(d:PackData,format:PackFormat,vectorText?:PrintText[]){
  if(typeof document.fonts!=="undefined"&&!packFontsLoaded)throw new Error("Load the approved typeface before rendering.");
  validate(d);const spec=FORMATS[format],{el,c}=canvas(spec.width,spec.height);const h=spec.height/spec.width*1000;c.scale(spec.width/1000,spec.height/h);
+ if(vectorText)printText.set(c,vectorText);
  const b=bands(format);header(c,d,b[0]);
  if(format==="tiktok"){
  const t=b[1];fill(c,t,NAVY);box(c,32,t.y+14,115,5,d.accent);
@@ -214,7 +219,7 @@ export function renderPoster(d:PackData,format:PackFormat){
  text(c,"Student living in "+d.area,slot(r,30,r.h*.85,350,r.h*.13),20,13,WHITE,500,2);
  information(c,d,b[2]);gallery(c,d,b[3]);amenities(c,d,b[4],false);roomBand(c,d,b[5]);footer(c,d,b[6]);
  }
- return el;
+ printText.delete(c);return el;
 }
 export function renderShowcase(d:PackData,photo:HTMLImageElement,format:"original"|PackFormat="original"){
  if(typeof document.fonts!=="undefined"&&!packFontsLoaded)throw new Error("Load the approved typeface before rendering.");
@@ -239,6 +244,18 @@ export function renderShowcase(d:PackData,photo:HTMLImageElement,format:"origina
  text(c,d.partner?"ResKonnect × "+d.name:"ResKonnect",slot(r,710,5,130,foot-10),19,11,WHITE,700,2);
  stripes(c,slot(r,855,0,145,foot));
  return el;
+}
+// Optional conservative social variant: keep all original artwork inside a protected inset.
+export const SOCIAL_SAFE={left:.05,right:.18,top:.10,bottom:.22} as const;
+export function renderSocialSafe(master:HTMLCanvasElement){
+ if(master.width!==FORMATS.tiktok.width||master.height!==FORMATS.tiktok.height)throw Error("Expected 9:16 master");
+ const {el,c}=canvas(master.width,master.height);const w=el.width,h=el.height;box(c,0,0,w,h,NAVY);
+ const safe={x:w*SOCIAL_SAFE.left,y:h*SOCIAL_SAFE.top,w:w*(1-SOCIAL_SAFE.left-SOCIAL_SAFE.right),h:h*(1-SOCIAL_SAFE.top-SOCIAL_SAFE.bottom)};
+ const r=fitRect(w,h,safe.x,safe.y,safe.w,safe.h);c.drawImage(master,r.x,r.y,r.w,r.h);return el;
+}
+export function photoQuality(d:PackData,format:PackFormat){
+ const spec=FORMATS[format],scale=spec.width/1000,b=bands(format),hero=format==="tiktok"?b[2]:{...b[1],w:640},galleryBand=format==="tiktok"?b[4]:b[3],n=Math.min(3,d.photos.length-1);
+ return d.photos.slice(0,n+1).map((p,i)=>{const target=i===0?hero:{w:galleryBand.w/n-4,h:galleryBand.h};const upscale=Math.max(target.w*scale/p.naturalWidth,target.h*scale/p.naturalHeight);return {photo:i+1,source:[p.naturalWidth,p.naturalHeight],upscale:Number(upscale.toFixed(2)),effectiveDpi:format==="a4"?Math.round(300/upscale):null};});
 }
 export function exportPng(el:HTMLCanvasElement):Promise<Blob>{
  return new Promise((resolve,reject)=>{try{el.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png");}catch(e){reject(e);}});
