@@ -1,3 +1,4 @@
+import { MARKETING_STUDIO_PATH,canOpenMarketingStudio } from "@/lib/marketing/studioNavigation";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -101,6 +102,10 @@ const AdminSidebar=({
         </SidebarMenu></SidebarGroupContent>
       </SidebarGroup>}
 
+      {canOpenMarketingStudio(isGodMode,departments)&&<SidebarGroup>
+        {!collapsed&&<SidebarGroupLabel>Quick tools</SidebarGroupLabel>}
+        <SidebarGroupContent><SidebarMenu><SidebarMenuItem><SidebarMenuButton asChild isActive={["/admin/corporate-affairs","/admin/media"].includes(location.pathname)&&new URLSearchParams(location.search).get("tab")==="residence-packs"} tooltip="Create and export residence marketing packs"><Link to={MARKETING_STUDIO_PATH}><Paintbrush className="h-4 w-4 shrink-0"/><span className="font-semibold">Marketing Studio</span></Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarGroupContent>
+      </SidebarGroup>}
       <SidebarGroup>
         <details className="w-full" open={officesOpen} onToggle={event=>setOfficesOpen(event.currentTarget.open)}>
           <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-2 text-xs font-bold text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground">
