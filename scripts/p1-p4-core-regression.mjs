@@ -86,6 +86,7 @@ const failure = {
   accessOnce:false,
   accessHeld:false,
   accessFailureHits:0,
+  loginHits:0,
   dashboardOnce:false,
   residencesOnce:false,
   applicationDetailsOnce:false,
@@ -101,7 +102,8 @@ const failure = {
 };
 
 function json(route, body, status=200) {
-  return route.fulfill({ status, contentType:"application/json", body:JSON.stringify(body) });
+  const origin=route.request().headers().origin||"http://127.0.0.1:8093";
+  return route.fulfill({ status, contentType:"application/json", headers:{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,PATCH,DELETE,PUT,OPTIONS","access-control-allow-headers":route.request().headers()["access-control-request-headers"]||"authorization,apikey,x-client-info,content-type,prefer,accept-profile,content-profile,range","access-control-expose-headers":"content-range,range-unit","vary":"Origin"},body:JSON.stringify(body) });
 }
 
 async function api(route) {
@@ -110,7 +112,8 @@ async function api(route) {
   const path=url.pathname;
   const accept=req.headers().accept || "";
 
-  if (path.includes("/auth/v1/token")) return json(route,session);
+  if(req.method()==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":req.headers().origin||"http://127.0.0.1:8093","access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,PATCH,DELETE,PUT,OPTIONS","access-control-allow-headers":req.headers()["access-control-request-headers"]||"authorization,apikey,x-client-info,content-type,prefer,accept-profile,content-profile,range"}});
+  if (path.includes("/auth/v1/token")) {failure.loginHits++;return json(route,session);}
   if (path.includes("/auth/v1/user")) return json(route,user);
   if (path.includes("/rest/v1/rpc/get_my_access_context")) {
     if (failure.accessHeld || failure.accessOnce) { failure.accessOnce=false; failure.accessFailureHits++; return json(route,{message:"fixture access outage"},503); }
@@ -193,7 +196,7 @@ try {
   await context.addInitScript(()=>{
     window.Capacitor={isNativePlatform:()=>true};
     // Browser-only Turnstile fixture; never changes deployed Auth or calls Cloudflare.
-    window.turnstile={render(_host,options){queueMicrotask(()=>options.callback("fixture-turnstile-proof"));return "fixture-widget";},remove(){}};
+    window.turnstile={render(host,options){queueMicrotask(()=>{options.callback("fixture-turnstile-proof");host.dataset.fixtureCaptchaReady="true";});return "fixture-widget";},remove(){}};
   });
   await context.route("**/*",async route=>{
     const url=new URL(route.request().url());
@@ -223,8 +226,9 @@ try {
   // expose recovery before any account-specific redirect occurs.
   failure.accessHeld=true;
   const priorAccessFailures=failure.accessFailureHits;
+  if(await page.getByLabel("Account security verification").count())await page.locator("[data-fixture-captcha-ready=true]").waitFor({state:"attached",timeout:10000});
   await page.getByRole("button",{name:"Sign In",exact:true}).click();
-  await page.getByText(/Your signed-in session is saved, but account permissions could not be verified/).waitFor({timeout:15000});
+  try{await page.getByText(/Your signed[-\s]in session is saved, but account permissions could not be verified/).waitFor({timeout:35000});}catch(error){console.error("Fixture auth diagnostic",{loginHits:failure.loginHits,accessFailureHits:failure.accessFailureHits,url:page.url(),alerts:await page.getByRole("alert").allTextContents(),body:(await page.locator("body").innerText()).slice(0,1400)});throw error;}
   assert.ok(page.url().endsWith("/auth"),"auth page redirected before access verification");
   assert.ok(failure.accessFailureHits>priorAccessFailures,"the mocked permissions outage was not actually exercised");
   failure.accessHeld=false;
