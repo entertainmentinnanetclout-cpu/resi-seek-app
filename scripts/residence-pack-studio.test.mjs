@@ -5,10 +5,13 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const src=read("src/lib/marketing/residencePack.ts");
 const transpile=source=>ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 const asModule=async source=>import("data:text/javascript;base64,"+Buffer.from(transpile(source)).toString("base64"));
-const {fitRect,FORMATS,renderPoster,renderShowcase,TEMPLATE_VERSION,bands}=await asModule(src.replace('import { BRAND } from "@/constants/brand";','const BRAND={contact:{website:"www.reskonnect.org",phone:"063 732 3192"}};'));
+const {fitRect,FORMATS,renderPoster,renderShowcase,TEMPLATE_VERSION,bands,amenityKind}=await asModule(src.replace('import { BRAND } from "@/constants/brand";','const BRAND={contact:{website:"www.reskonnect.org",phone:"063 732 3192"}};'));
 assert.deepEqual(FORMATS.square.width,FORMATS.square.height);
 assert.equal(FORMATS.instagram.width/FORMATS.instagram.height,4/5);
 assert.equal(FORMATS.tiktok.width/FORMATS.tiktok.height,9/16);
+assert.deepEqual([FORMATS.a4.width,FORMATS.a4.height],[2480,3508]);
+assert.equal(amenityKind("CCTV & Security"),"camera");assert.equal(amenityKind("WiFi 5G"),"wifi");assert.equal(amenityKind("Disability friendly"),"access");
+assert.ok(src.includes("loadPackFonts")&&src.includes("packFontsLoaded"));
 for(const [iw,ih] of [[1200,1600],[1280,960],[512,512],[250,90]])for(const cover of [false,true]){
  const r=fitRect(iw,ih,0,0,500,300,cover);assert.ok(Math.abs(r.w/r.h-iw/ih)<1e-9);
  assert.ok(cover?r.w>=500-1e-8&&r.h>=300-1e-8:r.w<=500+1e-8&&r.h<=300+1e-8);
