@@ -49,7 +49,7 @@ function accentText(hex:string){const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+
 type Rect={x:number;y:number;w:number;h:number};
 export const LAYOUTS:Record<PackFormat,readonly number[]>={
  square:[115,318,77,200,75,125,90],
- instagram:[115,425,94,270,108,220,118],
+ instagram:[115,390,94,245,100,185,121],
  tiktok:[120,178,500,120,210,210,100,165,174.77777777777783],
 };
 export function bands(format:PackFormat){
@@ -86,7 +86,7 @@ function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:num
 function stripes(c:CanvasRenderingContext2D,r:Rect){
  c.save();c.beginPath();c.rect(r.x,r.y,r.w,r.h);c.clip();
  const step=r.w/4,slant=r.h*.8;
- STRIPES.forEach((color,i)=>{const x=r.x+i*step;poly(c,[[x-slant,r.y+r.h],[x,r.y],[x+step,r.y],[x+step-slant,r.y+r.h]],color);});c.restore();
+ STRIPES.forEach((color,i)=>{const x=r.x+i*step;poly(c,[[x,r.y+r.h],[x+slant,r.y],[x+step+slant,r.y],[x+step,r.y+r.h]],color);});c.restore();
 }
 function fill(c:CanvasRenderingContext2D,r:Rect,color:string){box(c,r.x,r.y,r.w,r.h,color);}
 function header(c:CanvasRenderingContext2D,d:PackData,r:Rect){
