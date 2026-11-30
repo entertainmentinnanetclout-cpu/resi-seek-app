@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from "react";
 import {Button} from "@/components/ui/button";
 import {supabase} from "@/integrations/supabase/client";
+import {a4Pdf,png300Dpi} from "@/lib/marketing/printPack";
 import {packZip} from "@/lib/marketing/packZip";
 import {BRAND} from "@/constants/brand";
-import {FORMATS,TEMPLATE_VERSION,loadPackImage,readLocalImage,renderPoster,renderShowcase,exportPng,type PackData,type PackFormat} from "@/lib/marketing/residencePack";
+import {FORMATS,FORMAT_COUNT,TEMPLATE_VERSION,loadPackFonts,loadPackImage,readLocalImage,renderPoster,renderShowcase,exportPng,type PackData,type PackFormat} from "@/lib/marketing/residencePack";
 
 type Listing={id:string;name:string;city:string|null;canonical_city:string|null;campus:string|null;brand_accent_color:string|null;amenities:string[]|null;room_types:string[]|null;accepts_nsfas:boolean|null;accepts_private:boolean|null;reservations_2027_open:boolean|null;image_url:string|null;cover_image_url:string|null;images:unknown};
 const photoUrl=(v:unknown)=>typeof v==="string"?v: v&&typeof v==="object"&&"url" in v&&typeof v.url==="string"?v.url:"";
@@ -27,6 +28,10 @@ export default function ResidencePackStudio(){
  const [previewKind,setPreviewKind]=useState<"poster"|"showcase">("poster");
  const [posterPreviews,setPosterPreviews]=useState<Partial<Record<PackFormat,string>>>({});
  const [actualSize,setActualSize]=useState(false);
+ const [safeGuide,setSafeGuide]=useState(false);
+ const [focus,setFocus]=useState({x:.5,y:.5});
+ const [enhance,setEnhance]=useState(false);
+ const [fontsLoaded,setFontsLoaded]=useState(false);
  const posterFiles=useRef<Partial<Record<PackFormat,Blob>>>({});
  const posterUrls=useRef<string[]>([]);
  const [progress,setProgress]=useState("");
@@ -42,6 +47,7 @@ export default function ResidencePackStudio(){
     const {data,error}=await (supabase as any).from("residences").select("id,name,city,canonical_city,campus,brand_accent_color,amenities,room_types,accepts_nsfas,accepts_private,reservations_2027_open,image_url,cover_image_url,images").eq("is_visible",true).order("name").limit(1000);
     if(error)throw error;
     if(active)setList(data||[]);
+    await loadPackFonts();if(active)setFontsLoaded(true);
     const emblem=await loadPackImage(BRAND.logos.icon);
     if(active)setLogo(emblem);
    }catch(e){if(active)setError(e instanceof Error?e.message:"Unable to load catalogue or official logo.");}
@@ -53,9 +59,9 @@ export default function ResidencePackStudio(){
  function change<K extends keyof typeof initial>(key:K,value:typeof initial[K]){invalidate();setDraft(d=>({...d,[key]:value}));}
  async function select(id:string){
   const current=++runId.current;const r=list.find(x=>x.id===id);
-  setSelected(id);setPhotos([]);setPartner(undefined);setError("");setNotice("");invalidate();
+  setSelected(id);setFocus({x:.5,y:.5});setEnhance(false);setPhotos([]);setPartner(undefined);setError("");setNotice("");invalidate();
   if(!r){setDraft(initial);return;}
-  const amenities=Array.isArray(r.amenities)?r.amenities.filter(a=>typeof a==="string").slice(0,6):[];
+  const amenities=Array.isArray(r.amenities)?r.amenities.filter(a=>typeof a==="string").slice(0,8):[];
   const roomNames:Record<string,string>={single:"Single",sharing:"Sharing",bachelor:"Bachelor"};
   const rooms=(r.room_types||[]).map(v=>roomNames[v.toLowerCase()]).filter(Boolean);
   setDraft({area:r.canonical_city||r.city||"",campus:r.campus||"",accent:/^#[0-9a-f]{6}$/i.test(r.brand_accent_color||"")?r.brand_accent_color!:"#e6ab00",amenities,rooms:rooms.length?rooms.join(" & ")+" rooms":"",funding:[r.accepts_nsfas?"NSFAS":null,r.accepts_private?"Private-paying":null].filter(Boolean).join(" / "),reservationsOpen:r.reservations_2027_open===true});
@@ -80,7 +86,8 @@ export default function ResidencePackStudio(){
  }
  function data():PackData{
   if(!row||!logo)throw new Error("Select a residence and load the official ResKonnect logo.");
-  return {name:row.name,...draft,logo,partner,photos};
+  if(!fontsLoaded)throw new Error("Approved fonts are not ready.");
+  return {name:row.name,...draft,logo,partner,photos,focus,enhance};
  }
  function move(i:number){invalidate();setPhotos(old=>[old[i],...old.filter((_,index)=>index!==i)]);}
  async function showPreview(kind:"poster"|"showcase"="poster",index=0){
@@ -89,7 +96,7 @@ export default function ResidencePackStudio(){
    const d=data();setApproved(false);setActualSize(false);
    if(kind==="poster"){
     invalidate();const files:Partial<Record<PackFormat,Blob>>={},urls:Partial<Record<PackFormat,string>>={};
-    for(const key of Object.keys(FORMATS) as PackFormat[]){const canvas=renderPoster(d,key);files[key]=await exportPng(canvas);canvas.width=1;canvas.height=1;}
+    for(const key of Object.keys(FORMATS) as PackFormat[]){const canvas=renderPoster(d,key);const png=await exportPng(canvas);files[key]=key==="a4"?await png300Dpi(png):png;canvas.width=1;canvas.height=1;}
     for(const key of Object.keys(FORMATS) as PackFormat[]){const url=URL.createObjectURL(files[key]!);urls[key]=url;posterUrls.current.push(url);}
     posterFiles.current=files;setPosterPreviews(urls);setPreviewKind("poster");setPreview(urls[format]!);return;
    }
@@ -105,11 +112,21 @@ export default function ResidencePackStudio(){
   try{
    const d=data();const entries:{name:string;blob:Blob}[]=[];let bytes=0;
    const add=(name:string,blob:Blob)=>{bytes+=blob.size;if(bytes>180*1024*1024)throw new Error("Pack exceeds 180 MB. Export fewer photos or individual images.");entries.push({name,blob});};
-   for(const key of Object.keys(FORMATS) as PackFormat[]){const blob=posterFiles.current[key];if(!blob)throw new Error("Generate and approve all three poster previews first.");add("posters/"+key+".png",blob);}
+   for(const key of Object.keys(FORMATS) as PackFormat[]){const blob=posterFiles.current[key];if(!blob)throw new Error("Generate and approve all four poster previews first.");add("posters/"+key+".png",blob);}
+   add("print/a4.pdf",await printPdf());
+   add("captions/social-caption.txt",new Blob([d.name+" | "+d.area+"\n"+d.campus+"\n"+d.amenities.join(" · ")+"\n"+d.rooms+" · Subject to availability\n"+(d.funding?d.funding+"\n":"")+(d.reservationsOpen?"2027 reservations open.\n":"View the listing.\n")+"Visit "+BRAND.contact.website+" or WhatsApp/call "+BRAND.contact.phone+".\nPrefer a single room? Join the ResKonnect platform-wide Single Room Waiting List."]));
    for(let i=0;i<d.photos.length;i++){setProgress("Rendering photo "+(i+1)+" of "+d.photos.length);for(const key of ["original","instagram","tiktok"] as const){const c=renderShowcase(d,d.photos[i],key);add("showcase/"+key+"/photo-"+String(i+1).padStart(2,"0")+".png",await exportPng(c));c.width=1;c.height=1;}}
-   add("manifest.json",new Blob([JSON.stringify({template:TEMPLATE_VERSION,residenceId:row?.id,name:d.name,area:d.area,campus:d.campus,amenities:d.amenities,rooms:d.rooms,reservationsOpen:d.reservationsOpen,formats:FORMATS,sourcePhotoSizes:d.photos.map(p=>[p.naturalWidth,p.naturalHeight])},null,2)],{type:"application/json"}));
+   add("manifest.json",new Blob([JSON.stringify({template:TEMPLATE_VERSION,residenceId:row?.id,name:d.name,area:d.area,campus:d.campus,amenities:d.amenities,rooms:d.rooms,reservationsOpen:d.reservationsOpen,formats:FORMATS,sourcePhotoSizes:d.photos.map(p=>[p.naturalWidth,p.naturalHeight]),focus:d.focus,enhancement:d.enhance,review:"Administrator approved rendered previews",print:"A4 lossless raster PDF, 300 DPI PNG",font:"Bundled Lato Regular/Bold/Black",goldenVisualParity:"Not certified",geometry:"Bounded render slots; no clipping accepted"},null,2)],{type:"application/json"}));
    const blob=await packZip(entries);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=clean(d.name)+"-marketing-pack.zip";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),3000);
   }catch(e){setError(e instanceof Error?e.message:"Pack export failed");}finally{setBusy(false);setProgress("");}
+ }
+ async function printPdf(){
+  const png=posterFiles.current.a4;if(!png)throw Error("Generate the A4 preview first.");
+  const url=URL.createObjectURL(png);try{const img=await loadPackImage(url);const canvas=document.createElement("canvas");canvas.width=2480;canvas.height=3508;const ctx=canvas.getContext("2d");if(!ctx)throw Error("Print canvas unavailable");ctx.drawImage(img,0,0);try{return await a4Pdf(canvas);}finally{canvas.width=1;canvas.height=1;}}finally{URL.revokeObjectURL(url);}
+ }
+ async function downloadPrint(){
+  if(!approved||!posterFiles.current.a4)return;
+  setBusy(true);setError("");try{const pdf=await printPdf();const url=URL.createObjectURL(pdf);const a=document.createElement("a");a.href=url;a.download=clean(row?.name||"residence")+"-A4-print.pdf";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),3000);}catch(e){setError(e instanceof Error?e.message:"Print failed");}finally{setBusy(false);}
  }
  async function download(kind:"poster"|"showcase",index=0,showcaseFormat:"original"|PackFormat="original"){
   if(!approved||!preview)return;
@@ -129,7 +146,7 @@ export default function ResidencePackStudio(){
      <label className="space-y-1 text-sm">Public suburb / city<input className={field} value={draft.area} onChange={e=>change("area",e.target.value)}/></label>
      <label className="space-y-1 text-sm">Confirmed campus(es)<input className={field} value={draft.campus} onChange={e=>change("campus",e.target.value)}/></label>
      <label className="space-y-1 text-sm">Residence accent<input className={field} type="color" value={draft.accent} onChange={e=>change("accent",e.target.value)}/></label>
-     <label className="space-y-1 text-sm">Verified amenities (one per line, max six)<textarea className={field} rows={4} value={draft.amenities.join("\n")} onChange={e=>change("amenities",e.target.value.split("\n"))}/></label>
+     <label className="space-y-1 text-sm">Verified amenities (one per line, max eight)<textarea className={field} rows={4} value={draft.amenities.join("\n")} onChange={e=>change("amenities",e.target.value.split("\n"))}/></label>
     </div>
     <p className="text-xs text-muted-foreground">Room categories, reservation status and funding are read from the listing; no vacancy or accreditation guarantee is added.</p>
     <p className="text-sm">{draft.rooms||"No verified room categories"} · {draft.funding||"Funding not recorded"} · {draft.reservationsOpen?"2027 reservations open":"View listing"}</p>
@@ -140,8 +157,15 @@ export default function ResidencePackStudio(){
     {partner&&<div className="flex items-center gap-3"><img src={partner.src} alt="Residence logo" className="max-h-20 max-w-32 object-contain"/><Button variant="outline" size="sm" onClick={()=>{invalidate();setPartner(undefined);}}>Use residence name instead</Button></div>}
     <p className="text-sm font-semibold">Photo order · Select a photograph to make it the main visual</p>
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{photos.map((p,i)=><button type="button" key={i} onClick={()=>move(i)} className="overflow-hidden rounded-md border text-xs"><img src={p.src} alt={"Photo "+(i+1)} className="aspect-square w-full object-cover"/><span>{i===0?"Main photo":"Photo "+(i+1)} · {p.naturalWidth}×{p.naturalHeight}</span></button>)}</div>
+    <div className="grid gap-3 sm:grid-cols-2 rounded-lg border p-3">
+     <label className="space-y-1 text-sm">Main photo horizontal focus<input className="w-full" type="range" min="0" max="1" step=".05" value={focus.x} onChange={e=>{invalidate();setFocus(old=>({...old,x:Number(e.target.value)}));}}/></label>
+     <label className="space-y-1 text-sm">Main photo vertical focus<input className="w-full" type="range" min="0" max="1" step=".05" value={focus.y} onChange={e=>{invalidate();setFocus(old=>({...old,y:Number(e.target.value)}));}}/></label>
+     <label className="flex gap-2 text-sm"><input type="checkbox" checked={enhance} onChange={e=>{invalidate();setEnhance(e.target.checked);}}/>Optional subtle brightness and contrast correction (original files remain unchanged)</label>
+     <Button size="sm" variant="outline" onClick={()=>{invalidate();setFocus({x:.5,y:.5});setEnhance(false);}}>Reset photo processing</Button>
+    </div>
+    {photos.some(p=>Math.min(p.naturalWidth,p.naturalHeight)<1080)&&<p className="text-xs text-amber-700">Some original photos are below 1080 px on their short edge. Export sizing does not add native photographic detail.</p>}
     <label className="block space-y-1 text-sm">Export format<select className={field} value={format} onChange={e=>{const next=e.target.value as PackFormat;setFormat(next);setActualSize(false);setApproved(false);if(posterPreviews[next]){setPreviewKind("poster");setPreview(posterPreviews[next]!);}else setPreview("");}}>{Object.entries(FORMATS).map(([k,v])=><option key={k} value={k}>{v.label} — {v.width}×{v.height}</option>)}</select></label>
-    <Button onClick={()=>void showPreview()} disabled={!logo||photos.length<3}>Generate all three exact poster previews</Button>
+    <Button onClick={()=>void showPreview()} disabled={!logo||!fontsLoaded||photos.length<3}>Generate all four exact poster previews</Button>
     {photos.length>0&&<div className="flex flex-wrap gap-2">{photos.map((_,i)=><Button key={i} size="sm" variant="outline" onClick={()=>void showPreview("showcase",i)}>Preview showcase {i+1}</Button>)}</div>}
     <p className="text-xs text-muted-foreground">Exports retain original photo detail; enlarging a low-resolution photo does not create native 4K detail. Social showcase exports preserve the full frame with navy margins where needed.</p>
    </>}
@@ -150,11 +174,11 @@ export default function ResidencePackStudio(){
   {notice&&<p className="text-sm text-amber-700">{notice}</p>}
   {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
   {preview&&<div className="space-y-3 min-w-0">
-    {Object.keys(posterPreviews).length===3&&<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{(Object.keys(FORMATS) as PackFormat[]).map(key=><button key={key} type="button" disabled={busy} onClick={()=>{setFormat(key);setPreviewKind("poster");setPreview(posterPreviews[key]!);setActualSize(false);setApproved(false);}} className="min-w-0 rounded-lg border p-2 text-left"><div className="flex h-[230px] items-end justify-center bg-muted/40 p-2"><img src={posterPreviews[key]} alt={FORMATS[key].label+" rendered export"} width={FORMATS[key].width} height={FORMATS[key].height} className="block h-auto w-auto max-h-full max-w-full object-contain" /></div><p className="mt-2 text-sm font-semibold">{FORMATS[key].label}</p><p className="text-xs text-muted-foreground">{FORMATS[key].width} × {FORMATS[key].height}</p></button>)}</div>}
-    <div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={()=>setActualSize(v=>!v)}>{actualSize?"Fit to screen":"Inspect at 100% (actual pixels)"}</Button><span className="text-xs text-muted-foreground">{FORMATS[format].width} × {FORMATS[format].height} px · Exact rendered PNG</span></div>
-    <div className="max-w-full overflow-auto rounded-lg border bg-muted/40 p-3" style={{maxHeight:actualSize?720:undefined}}><img alt={previewKind==="poster"?"Poster export preview":"Showcase export preview"} src={preview} width={FORMATS[format].width} height={FORMATS[format].height} style={actualSize?{width:FORMATS[format].width,height:FORMATS[format].height,maxWidth:"none",maxHeight:"none"}:{width:"auto",height:"auto",maxWidth:"100%",maxHeight:680,margin:"0 auto"}} className="block object-contain"/></div>
-    <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={approved} disabled={busy||Object.keys(posterPreviews).length!==3} onChange={e=>setApproved(e.target.checked)}/>I reviewed all three poster previews and the showcase design, and verified logos, photos, area, campus and amenities. Approve this pack for export.</label>
-    <div className="flex flex-wrap gap-2"><Button disabled={!approved||busy} onClick={()=>void downloadPack()}>Download complete marketing ZIP</Button><Button variant="outline" disabled={!approved||busy} onClick={()=>void download("poster")}>Download poster PNG</Button></div>
+    {Object.keys(posterPreviews).length===FORMAT_COUNT&&<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{(Object.keys(FORMATS) as PackFormat[]).map(key=><button key={key} type="button" disabled={busy} onClick={()=>{setFormat(key);setPreviewKind("poster");setPreview(posterPreviews[key]!);setActualSize(false);setApproved(false);}} className="min-w-0 rounded-lg border p-2 text-left"><div className="flex h-[230px] items-end justify-center bg-muted/40 p-2"><img src={posterPreviews[key]} alt={FORMATS[key].label+" rendered export"} width={FORMATS[key].width} height={FORMATS[key].height} className="block h-auto w-auto max-h-full max-w-full object-contain" /></div><p className="mt-2 text-sm font-semibold">{FORMATS[key].label}</p><p className="text-xs text-muted-foreground">{FORMATS[key].width} × {FORMATS[key].height}</p></button>)}</div>}
+    <div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={()=>setActualSize(v=>!v)}>{actualSize?"Fit to screen":"Inspect at 100% (actual pixels)"}</Button><span className="text-xs text-muted-foreground">{FORMATS[format].width} × {FORMATS[format].height} px · Exact rendered PNG</span>{format==="tiktok"&&<label className="flex gap-2 text-xs"><input type="checkbox" checked={safeGuide} onChange={e=>setSafeGuide(e.target.checked)}/>Show approximate TikTok interface zones</label>}</div>
+    <div className="max-w-full overflow-auto rounded-lg border bg-muted/40 p-3" style={{maxHeight:actualSize?720:undefined}}><div className="relative mx-auto w-fit max-w-none"><img alt={previewKind==="poster"?"Poster export preview":"Showcase export preview"} src={preview} width={FORMATS[format].width} height={FORMATS[format].height} style={actualSize?{width:FORMATS[format].width,height:FORMATS[format].height,maxWidth:"none",maxHeight:"none"}:{width:"auto",height:"auto",maxWidth:"100%",maxHeight:680,margin:"0 auto"}} className="block object-contain"/>{format==="tiktok"&&safeGuide&&<div className="pointer-events-none absolute inset-0" aria-hidden="true"><div className="absolute inset-x-0 top-0 h-[10%] border-b border-dashed border-white bg-black/25"/><div className="absolute inset-y-0 right-0 w-[15%] border-l border-dashed border-white bg-black/25"/><div className="absolute inset-x-0 bottom-0 h-[20%] border-t border-dashed border-white bg-black/25"/></div>}</div></div>
+    <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={approved} disabled={busy||Object.keys(posterPreviews).length!==FORMAT_COUNT} onChange={e=>setApproved(e.target.checked)}/>I reviewed all four poster previews and the showcase design, and verified logos, photos, area, campus and amenities. Approve this pack for export.</label>
+    <div className="flex flex-wrap gap-2"><Button disabled={!approved||busy} onClick={()=>void downloadPack()}>Download complete marketing ZIP</Button><Button variant="outline" disabled={!approved||busy} onClick={()=>void download("poster")}>Download poster PNG</Button><Button variant="outline" disabled={!approved||busy} onClick={()=>void downloadPrint()}>A4 print PDF</Button></div><p className="text-xs text-muted-foreground">Print PDF is lossless raster, exact A4 page size; PNG contains 300 DPI metadata. Social safe-area overlay is preview-only.</p>
     <div className="space-y-2"><h3 className="font-semibold">Individual showcase exports</h3>{photos.map((_,i)=><div key={i} className="flex flex-wrap items-center gap-2"><span className="text-sm">Photo {i+1}</span><Button size="sm" variant="outline" disabled={!approved||busy} onClick={()=>void download("showcase",i)}>Original</Button><Button size="sm" variant="outline" disabled={!approved||busy} onClick={()=>void download("showcase",i,format)}>{FORMATS[format].label}</Button></div>)}</div>
   </div>}
  </section>;
