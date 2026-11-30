@@ -15,7 +15,7 @@ try{
  const results=await page.evaluate(async({moduleUrl,logoUrl,fonts,printUrl})=>{
   const {renderPoster,renderShowcase,renderPrintSvg,renderSocialSafe,photoQuality,SOCIAL_SAFE,FORMATS,exportPng,loadPackImage,loadPackFonts}=await import(moduleUrl);
   await loadPackFonts(async name=>fonts[name]);
-  const {png300Dpi,a4Pdf}=await import(printUrl);
+  const {png300Dpi,a4Pdf,a4VectorTextPdf}=await import(printUrl);
   const logo=await loadPackImage(logoUrl);
   // Synthetic flat QA panels test geometry only, never exported as marketing.
   const sample=async(w,h,color)=>{const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d");x.fillStyle=color;x.fillRect(0,0,w,h);return loadPackImage(c.toDataURL());};
@@ -57,6 +57,11 @@ try{
    if(SOCIAL_SAFE.bottom<.20||SOCIAL_SAFE.right<.15)throw Error("Unsafe social inset");
    master.width=safe.width=1;master.height=safe.height=1;
    const q=photoQuality(data,"a4");if(q.length!==4||q.some(v=>!Number.isFinite(v.upscale)||v.effectiveDpi<=0))throw Error("Invalid effective photo resolution");
+   if(fixture.name==="Tenoseven Court"){
+    const labels=[],layer=renderPoster(data,"a4",labels);const pdf=await a4VectorTextPdf(layer,labels,{"400":fonts.Regular,"700":fonts.Bold,"900":fonts.Black});layer.width=layer.height=1;
+    const raw=new TextDecoder().decode(await pdf.arrayBuffer());if(!raw.includes("/FontFile2")||!raw.includes("/CIDToGIDMap")||!raw.includes("/ToUnicode")||!raw.includes("/MediaBox [0 0 595.27559 841.88976]"))throw Error("Missing embedded PDF font resources");
+    const pdf64=await new Promise(resolve=>{const fr=new FileReader();fr.onload=()=>resolve(String(fr.result).split(",")[1]);fr.readAsDataURL(pdf);});out.push({name:"Tenoseven-embedded-text-pdf",pdf:pdf64});
+   }
    const svg=await renderPrintSvg(data).text();
    const xml=new DOMParser().parseFromString(svg,"image/svg+xml");
    if(xml.querySelector("parsererror")||xml.documentElement.getAttribute("width")!=="210mm"||xml.documentElement.getAttribute("height")!=="297mm"||xml.querySelectorAll("text").length<15||!svg.includes("data:font/ttf;base64,")||!svg.includes("data:image/png;base64,"))throw Error("Invalid scalable text print artwork");
