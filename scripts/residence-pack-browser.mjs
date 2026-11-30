@@ -13,7 +13,7 @@ const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:390,height:844}});
  const results=await page.evaluate(async({moduleUrl,logoUrl,fonts,printUrl})=>{
-  const {renderPoster,renderShowcase,FORMATS,exportPng,loadPackImage,loadPackFonts}=await import(moduleUrl);
+  const {renderPoster,renderShowcase,renderPrintSvg,renderSocialSafe,photoQuality,SOCIAL_SAFE,FORMATS,exportPng,loadPackImage,loadPackFonts}=await import(moduleUrl);
   await loadPackFonts(async name=>fonts[name]);
   const {png300Dpi,a4Pdf}=await import(printUrl);
   const logo=await loadPackImage(logoUrl);
@@ -47,6 +47,20 @@ try{
     const rect=img.getBoundingClientRect();if(Math.abs(rect.width/rect.height-img.naturalWidth/img.naturalHeight)>.01)throw Error("Preview aspect ratio distorted");
     URL.revokeObjectURL(url);out.push({name:fixture.name+"-"+key,png:c.toDataURL()});c.width=1;c.height=1;
    }
+   // Repeat rendering must be pixel-identical within the controlled browser.
+   const a=renderPoster(data,"square"),b=renderPoster(data,"square");
+   if(a.toDataURL()!==b.toDataURL())throw Error("Non-deterministic poster render");
+   a.width=b.width=1;a.height=b.height=1;
+   const master=renderPoster(data,"tiktok"),safe=renderSocialSafe(master),ctx=safe.getContext("2d");
+   if(safe.width!==master.width||safe.height!==master.height)throw Error("Wrong safe variant dimensions");
+   const navy=[16,36,57,255];for(const [x,y] of [[0,0],[safe.width-1,Math.floor(safe.height/2)],[Math.floor(safe.width/2),safe.height-1]]){if([...ctx.getImageData(x,y,1,1).data].some((v,i)=>v!==navy[i]))throw Error("Safe margin was overwritten");}
+   if(SOCIAL_SAFE.bottom<.20||SOCIAL_SAFE.right<.15)throw Error("Unsafe social inset");
+   master.width=safe.width=1;master.height=safe.height=1;
+   const q=photoQuality(data,"a4");if(q.length!==4||q.some(v=>!Number.isFinite(v.upscale)||v.effectiveDpi<=0))throw Error("Invalid effective photo resolution");
+   const svg=await renderPrintSvg(data).text();
+   const xml=new DOMParser().parseFromString(svg,"image/svg+xml");
+   if(xml.querySelector("parsererror")||xml.documentElement.getAttribute("width")!=="210mm"||xml.documentElement.getAttribute("height")!=="297mm"||xml.querySelectorAll("text").length<15||!svg.includes("data:font/ttf;base64,")||!svg.includes("data:image/png;base64,"))throw Error("Invalid scalable text print artwork");
+   if(![...xml.querySelectorAll("text")].some(t=>t.textContent.includes("063 732 3192")))throw Error("Missing print contact");
    for(const key of ["original","instagram","tiktok"]){marks=[];const c=renderShowcase(data,photos[0],key);inspect(c,fixture.name+" showcase "+key);c.width=1;c.height=1;}
   }
   CanvasRenderingContext2D.prototype.fillText=original;
@@ -54,5 +68,5 @@ try{
  },{moduleUrl,logoUrl,fonts,printUrl});
  assert.equal(results.filter(r=>r.png).length,12);
  for(const r of results){const base="artifacts/residence-pack/"+r.name.replace(/[^a-z0-9-]/gi,"_");if(r.png)writeFileSync(base+".png",Buffer.from(r.png.split(",")[1],"base64"));else if(r.pdf)writeFileSync(base+".pdf",Buffer.from(r.pdf,"base64"));}
- console.log("12 actual Chromium PNG poster renders, A4 DPI/PDF validation, 9 showcase geometry checks and mobile preview proportions passed.");
+ console.log("12 Chromium poster renders, A4 DPI/PDF and SVG typography, 9 showcase geometry checks, deterministic re-renders, social-safe margins and effective photo resolution passed.");
 }finally{await browser.close();}
