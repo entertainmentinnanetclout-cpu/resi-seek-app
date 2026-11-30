@@ -1,0 +1,109 @@
+{
+  "version": "approved-chat-reference-20261130",
+  "notes": "Original artwork hashes and measured logical band boundaries; not a claim of pixel equality. Reference PNG/PDF bytes are retained in the separate Golden References archive.",
+  "masters": [
+    {
+      "name": "Tenoseven_Poster_Square.png",
+      "sha256": "696e625c73f2f79f247bce32e21b13562025c230d903291c976509684fa92e68",
+      "format": "square",
+      "size": [
+        2000,
+        2000
+      ],
+      "boundaries": [
+        0,
+        115,
+        432.5,
+        510,
+        710,
+        785,
+        910,
+        1000
+      ]
+    },
+    {
+      "name": "Robin_Villa_Poster_Square.png",
+      "sha256": "f670aa1524eae367074398a5c7ce4e3b457477e3ec0d90857b132e98db8eb1ad",
+      "format": "square",
+      "size": [
+        2000,
+        2000
+      ],
+      "boundaries": [
+        0,
+        115,
+        432.5,
+        510,
+        710,
+        785,
+        910,
+        1000
+      ]
+    },
+    {
+      "name": "Villa_Ubuntu_WhatsApp_Status.png",
+      "sha256": "cc2de01e61f59e393061bf05208a308fca9a34308714b35bccfe2e0fded15d2d",
+      "format": "tiktok",
+      "size": [
+        1080,
+        1920
+      ],
+      "boundaries": [
+        0,
+        120,
+        300,
+        800,
+        920,
+        1130,
+        1340,
+        1440,
+        1604,
+        1777.7778
+      ]
+    },
+    {
+      "name": "Villa_Ubuntu_A4_Print.png",
+      "sha256": "f835afd3934bb16d7349b494ff602ea03356813f63869901034eb312cd2e3404",
+      "format": "a4",
+      "size": [
+        2480,
+        3508
+      ],
+      "boundaries": [
+        0,
+        112,
+        552,
+        656,
+        908,
+        1044,
+        1274,
+        1414.5161
+      ]
+    }
+  ],
+  "additionalApproved": [
+    {
+      "name": "Villa_Ubuntu_Square.png",
+      "sha256": "5b2fe90b61adbe5c5a86b42711f97d590257ca36fa8334abd904f29cb4b0f910"
+    },
+    {
+      "name": "Berlin_Poster_Square.png",
+      "sha256": "34d3c473f12dd3ba65d0c062212e260fdc534becefdf6a1dca3dbd1d5ab2cf6b"
+    },
+    {
+      "name": "BenRes_Poster_Square.png",
+      "sha256": "e70d57d761ba27004d7c076c91f1e791c3a92c6f0ef0920739f9ddbdf473189b"
+    }
+  ],
+  "font": {
+    "source": "google/fonts/ofl/lato",
+    "license": "OFL-1.1",
+    "identifiedFrom": "Villa_Ubuntu_A4_Print.pdf",
+    "variants": [
+      "Regular",
+      "Bold",
+      "Black"
+    ],
+    "note": "The older PDF also contains Lato Heavy. This renderer maps heavy weights to Black; exact glyph equivalence is not certified."
+  }
+}
