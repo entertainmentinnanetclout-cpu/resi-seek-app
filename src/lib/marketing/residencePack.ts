@@ -1,6 +1,6 @@
 import { BRAND } from "@/constants/brand";
 
-export const TEMPLATE_VERSION = "residence-pack-v1.3";
+export const TEMPLATE_VERSION = "residence-pack-v1.4";
 export const FORMATS = {
  square:{width:2000,height:2000,label:"Square · 1:1"},
  instagram:{width:2160,height:2700,label:"Instagram feed · 4:5"},
@@ -76,7 +76,7 @@ function within(r:Rect,parent:Rect){
 }
 function slot(parent:Rect,x:number,y:number,w:number,h:number){return within({x:parent.x+x,y:parent.y+y,w,h},parent);}
 function put(c:CanvasRenderingContext2D,img:HTMLImageElement,r:Rect,cover=false,focus?:{x:number;y:number},enhance=false){image(c,img,r.x,r.y,r.w,r.h,cover,focus,enhance);}
-export type PrintText={value:string;x:number;y:number;size:number;weight:number;color:string};
+export type PrintText={value:string;x:number;y:number;size:number;weight:number;color:string;positions:number[]};
 const printText=new WeakMap<CanvasRenderingContext2D,PrintText[]>();
 function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:number,color=NAVY,weight=700,maxLines=1,align:"left"|"center"="left"){
  const s=value.trim();if(!s)return;
@@ -93,7 +93,7 @@ function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:num
   // Real glyph metrics, including overhang, are checked before drawing.
   const glyphs=ls.map((v,i)=>{const m=c.measureText(v),left=m.actualBoundingBoxLeft||0,right=m.actualBoundingBoxRight||m.width,ascent=m.actualBoundingBoxAscent||n*.78,descent=m.actualBoundingBoxDescent||n*.22;const x=r.x+2+left+(align==="center"?(usable-width(v))/2:0),y=r.y+(r.h-ls.length*step)/2+i*step+(step-ascent-descent)/2+ascent;return {v,x,y,left,right,ascent,descent};});
   if(glyphs.some(g=>g.x-g.left<r.x||g.x+g.right>r.x+r.w||g.y-g.ascent<r.y||g.y+g.descent>r.y+r.h))continue;
-  c.fillStyle=color;const trace=printText.get(c);glyphs.forEach(g=>{if(trace)trace.push({value:g.v,x:g.x,y:g.y,size:n,weight:weight>=900?900:weight>=600?700:400,color});else c.fillText(g.v,g.x,g.y);});return;
+  c.fillStyle=color;const trace=printText.get(c);glyphs.forEach(g=>{if(trace)trace.push({value:g.v,x:g.x,y:g.y,size:n,weight:weight>=900?900:weight>=600?700:400,color,positions:Array.from(g.v).map((_,i,a)=>i===0?0:c.measureText(a.slice(0,i).join("")).width)});else c.fillText(g.v,g.x,g.y);});return;
  }
  throw new Error("Text cannot fit the approved layout: "+s);
 }
