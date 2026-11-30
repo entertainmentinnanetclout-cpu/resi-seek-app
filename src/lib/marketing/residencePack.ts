@@ -21,7 +21,7 @@ export function loadPackImage(src:string):Promise<HTMLImageElement>{
 }
 export async function readLocalImage(file:File){
  if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>30*1024*1024)throw new Error("Use a PNG, JPEG or WebP image under 30 MB.");
- const url=URL.createObjectURL(file);try{return await loadPackImage(url);}finally{URL.revokeObjectURL(url);}
+ const url=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error("Cannot read original image"));reader.readAsDataURL(file);});return loadPackImage(url);
 }
 export function fitRect(iw:number,ih:number,x:number,y:number,w:number,h:number,cover=false){
  if([iw,ih,w,h].some(n=>!Number.isFinite(n)||n<=0))throw new Error("Invalid image dimensions");
@@ -53,8 +53,8 @@ function validate(d:PackData){
  if(!d.name.trim()||!d.area.trim()||!d.campus.trim()||!d.rooms.trim())throw new Error("Residence name, public area, campus and room categories are required.");
  if(/\d/.test(d.area)||/\b(street|road|avenue|drive|lane|str)\b/i.test(d.area))throw new Error("Use a suburb or city only, not a street address.");
  if(!/^#[0-9a-f]{6}$/i.test(d.accent))throw new Error("Invalid accent colour.");
- if(d.photos.length<4)throw new Error("Select four distinct original photos for the poster.");
- if(d.amenities.length<1||d.amenities.length>6)throw new Error("Select one to six verified amenities.");
+ if(d.photos.length<3)throw new Error("Select at least three original photos for the poster.");
+ if(d.amenities.some(a=>!a.trim())||d.amenities.length<1||d.amenities.length>6)throw new Error("Select one to six verified amenities.");
 }
 function canvas(w:number,h:number){const el=document.createElement("canvas");el.width=w;el.height=h;const c=el.getContext("2d");if(!c)throw new Error("Canvas unavailable");c.imageSmoothingQuality="high";return {el,c};}
 function accentText(hex:string){const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.179?NAVY:WHITE;}
@@ -81,7 +81,7 @@ export function renderPoster(d:PackData,format:PackFormat){
  box(c,660,y,340,info,d.accent);const ac=accentText(d.accent);
  label(c,d.reservationsOpen?"2027":"VIEW",680,y+info*.15,118,46,ac,900);
  lines(c,d.reservationsOpen?"RESERVATIONS OPEN":"ON RESKONNECT",810,y+info*.20,174,18,20,2,ac);
- y+=info;for(let i=0;i<3;i++)image(c,d.photos[i+1],i*w/3+2,y,w/3-4,gallery,true);
+ y+=info;const galleryCount=Math.min(3,d.photos.length-1);for(let i=0;i<galleryCount;i++)image(c,d.photos[i+1],i*w/galleryCount+2,y,w/galleryCount-4,gallery,true);
  y+=gallery;box(c,0,y,w,amen,GRAY);
  const cell=w/d.amenities.length;d.amenities.forEach((a,i)=>{const x=i*cell; if(i)box(c,x,y+amen*.15,1,amen*.7,"#d5dce3");box(c,x+cell/2-11,y+amen*.13,22,22,d.accent);label(c,"✓",x+cell/2-8,y+amen*.13,20,20,accentText(d.accent),900);label(c,a,x+8,y+amen*.52,cell-16,18,NAVY,700);});
  y+=amen;box(c,0,y,418,rooms,d.accent);box(c,418,y,582,rooms,WHITE);
