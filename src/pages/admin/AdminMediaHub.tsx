@@ -29,6 +29,7 @@ import { AdminMarketplaceBannersContent } from "./AdminMarketplaceBanners";
 import { AdminCategoryCardsContent } from "./AdminCategoryCards";
 import AdminSiteAnnouncementsManager from "@/components/admin/AdminSiteAnnouncementsManager";
 import { Megaphone } from "lucide-react";
+import ResidencePackStudio from "@/components/admin/ResidencePackStudio";
 import { formatDistanceToNow, format, isPast, isFuture } from "date-fns";
 
 interface MediaStats {
@@ -51,6 +52,7 @@ const tabs = [
   { value: "overview", label: "Overview", icon: LayoutDashboard },
   { value: "slides", label: "Hero Slides", icon: Image },
   { value: "campaigns", label: "Promo pop-ups", icon: Megaphone },
+  { value: "residence-packs", label: "Residence Marketing Studio", icon: Image },
   { value: "banners", label: "Promotional Banners", icon: Image },
   { value: "category-cards", label: "Category Cards", icon: LayoutDashboard },
   { value: "news", label: "News", icon: Newspaper },
@@ -491,6 +493,7 @@ export const AdminMediaHubContent = () => {
             </div>
             <AdminSiteAnnouncementsManager/>
           </TabsContent>
+          <TabsContent value="residence-packs"><ResidencePackStudio /></TabsContent>
           <TabsContent value="banners"><AdminMarketplaceBannersContent /></TabsContent>
           <TabsContent value="category-cards"><AdminCategoryCardsContent /></TabsContent>
           <TabsContent value="news"><AdminNewsContent /></TabsContent>
