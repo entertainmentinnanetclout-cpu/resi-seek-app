@@ -1,13 +1,14 @@
 import { BRAND } from "@/constants/brand";
 
-export const TEMPLATE_VERSION = "residence-pack-v1.1";
+export const TEMPLATE_VERSION = "residence-pack-v1.2";
 export const FORMATS = {
  square:{width:2000,height:2000,label:"Square · 1:1"},
  instagram:{width:2160,height:2700,label:"Instagram feed · 4:5"},
  tiktok:{width:2160,height:3840,label:"TikTok / Reels / Status · 9:16"},
+ a4:{width:2480,height:3508,label:"A4 print · 300 DPI"},
 } as const;
 export type PackFormat=keyof typeof FORMATS;
-export type PackData={name:string;area:string;campus:string;accent:string;amenities:string[];rooms:string;reservationsOpen:boolean;funding:string;photos:HTMLImageElement[];logo:HTMLImageElement;partner?:HTMLImageElement};
+export type PackData={name:string;area:string;campus:string;accent:string;amenities:string[];rooms:string;reservationsOpen:boolean;funding:string;photos:HTMLImageElement[];logo:HTMLImageElement;partner?:HTMLImageElement;focus?:{x:number;y:number};enhance?:boolean};
 const NAVY="#102439",WHITE="#fff",GRAY="#f2f4f5";
 const STRIPES=["#ffbf00","#009443","#ed1b24","#0066cb"] as const;
 export function loadPackImage(src:string):Promise<HTMLImageElement>{
@@ -28,9 +29,10 @@ export function fitRect(iw:number,ih:number,x:number,y:number,w:number,h:number,
  const scale=cover?Math.max(w/iw,h/ih):Math.min(w/iw,h/ih);
  return {x:x+(w-iw*scale)/2,y:y+(h-ih*scale)/2,w:iw*scale,h:ih*scale};
 }
-function image(ctx:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,w:number,h:number,cover=false){
+function image(ctx:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,w:number,h:number,cover=false,focus?:{x:number;y:number},enhance=false){
  const r=fitRect(img.naturalWidth,img.naturalHeight,x,y,w,h,cover);
- ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.drawImage(img,r.x,r.y,r.w,r.h);ctx.restore();
+ if(cover&&focus){r.x=x+(w-r.w)*Math.max(0,Math.min(1,focus.x));r.y=y+(h-r.h)*Math.max(0,Math.min(1,focus.y));}
+ ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();if(enhance)ctx.filter="contrast(1.035) brightness(1.025) saturate(1.025)";ctx.drawImage(img,r.x,r.y,r.w,r.h);ctx.restore();
 }
 function box(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,color:string){c.fillStyle=color;c.fillRect(x,y,w,h);}
 function poly(c:CanvasRenderingContext2D,points:number[][],color:string){c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();}
@@ -39,7 +41,7 @@ function validate(d:PackData){
  if(/\d/.test(d.area)||/\b(street|road|avenue|drive|lane|str)\b/i.test(d.area))throw new Error("Use a suburb or city only, not a street address.");
  if(!/^#[0-9a-f]{6}$/i.test(d.accent))throw new Error("Invalid accent colour.");
  if(d.photos.length<3)throw new Error("Select at least three original photos for the poster.");
- if(d.amenities.some(a=>!a.trim())||d.amenities.length<1||d.amenities.length>6)throw new Error("Select one to six verified amenities.");
+ if(d.amenities.some(a=>!a.trim())||d.amenities.length<1||d.amenities.length>8)throw new Error("Select one to eight verified amenities.");
 }
 function canvas(w:number,h:number){const el=document.createElement("canvas");el.width=w;el.height=h;const c=el.getContext("2d");if(!c)throw new Error("Canvas unavailable");c.imageSmoothingQuality="high";return {el,c};}
 function accentText(hex:string){const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.179?NAVY:WHITE;}
@@ -51,6 +53,7 @@ export const LAYOUTS:Record<PackFormat,readonly number[]>={
  square:[115,318,77,200,75,125,90],
  instagram:[115,390,94,245,100,185,121],
  tiktok:[120,178,500,120,210,210,100,165,174.77777777777783],
+ a4:[115,430,100,280,125,225,139.516129032258],
 };
 export function bands(format:PackFormat){
  const spec=FORMATS[format],height=spec.height/spec.width*1000;
@@ -63,7 +66,7 @@ function within(r:Rect,parent:Rect){
  return r;
 }
 function slot(parent:Rect,x:number,y:number,w:number,h:number){return within({x:parent.x+x,y:parent.y+y,w,h},parent);}
-function put(c:CanvasRenderingContext2D,img:HTMLImageElement,r:Rect,cover=false){image(c,img,r.x,r.y,r.w,r.h,cover);}
+function put(c:CanvasRenderingContext2D,img:HTMLImageElement,r:Rect,cover=false,focus?:{x:number;y:number},enhance=false){image(c,img,r.x,r.y,r.w,r.h,cover,focus,enhance);}
 function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:number,color=NAVY,weight=700,maxLines=1,align:"left"|"center"="left"){
  const s=value.trim();if(!s)return;
  c.textAlign="left";c.textBaseline="alphabetic";
@@ -85,7 +88,7 @@ function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:num
 }
 function stripes(c:CanvasRenderingContext2D,r:Rect){
  c.save();c.beginPath();c.rect(r.x,r.y,r.w,r.h);c.clip();
- const step=r.w/4,slant=r.h*.8;
+ const slant=Math.min(r.h*.40,r.w*.30),step=(r.w-slant)/4;
  STRIPES.forEach((color,i)=>{const x=r.x+i*step;poly(c,[[x,r.y+r.h],[x+slant,r.y],[x+step+slant,r.y],[x+step,r.y+r.h]],color);});c.restore();
 }
 function fill(c:CanvasRenderingContext2D,r:Rect,color:string){box(c,r.x,r.y,r.w,r.h,color);}
@@ -110,13 +113,48 @@ function information(c:CanvasRenderingContext2D,d:PackData,r:Rect){
 }
 function gallery(c:CanvasRenderingContext2D,d:PackData,r:Rect){
  const n=Math.min(3,d.photos.length-1),cw=r.w/n;fill(c,r,WHITE);
- for(let i=0;i<n;i++)put(c,d.photos[i+1],slot(r,i*cw+2,0,cw-4,r.h),true);
+ for(let i=0;i<n;i++)put(c,d.photos[i+1],slot(r,i*cw+2,0,cw-4,r.h),true,undefined,d.enhance);
 }
+// Fixed line-art icons drawn at a consistent 24-unit scale, never generated.
+export function amenityKind(s:string){
+ const v=s.toLowerCase();
+ if(/transport|shuttle|bus/.test(v))return "bus";
+ if(/wi.fi|internet/.test(v))return "wifi";
+ if(/laundry|washing/.test(v))return "laundry";
+ if(/cafeteria|canteen|kitchen|meal/.test(v))return "food";
+ if(/tv|television/.test(v))return "tv";
+ if(/cctv|camera/.test(v))return "camera";
+ if(/security|access control/.test(v))return "shield";
+ if(/disabil|wheelchair|accessib/.test(v))return "access";
+ if(/sport|gym/.test(v))return "sport";
+ if(/nsfas|funding|private.pay/.test(v))return "funding";
+ if(/study|desk/.test(v))return "study";
+ return "building";
+}
+const ICON_PATHS:Record<string,string>={
+ bus:"M5 17V5Q5 3 8 3H16Q19 3 19 5V17H5M5 10H19M7 17V21M17 17V21M8 14H9M15 14H16",
+ wifi:"M2 8Q12 -1 22 8M5 12Q12 5 19 12M8 16Q12 12 16 16M12 20H12.1",
+ laundry:"M4 3H20V21H4ZM4 7H20M8 5H9M12 5H13M12 10A4 4 0 1 0 12 18A4 4 0 1 0 12 10",
+ food:"M3 18H21M5 16A7 7 0 0 1 19 16M12 6V9M2 21H22",
+ tv:"M3 6H21V18H3ZM8 21H16M8 2L12 6L16 2M10 9L15 12L10 15Z",
+ camera:"M3 7L17 3L20 12L6 16ZM18 7L22 6V13L20 12M9 16L7 21H3",
+ shield:"M12 2L21 6V12Q21 18 12 22Q3 18 3 12V6ZM8 12L11 15L16 9",
+ access:"M12 2A2 2 0 1 0 12 6A2 2 0 1 0 12 2M12 8V14H17L21 20M11 9A7 7 0 1 0 16 19M12 11H18",
+ sport:"M12 2A10 10 0 1 0 12 22A10 10 0 1 0 12 2M2 12H22M12 2Q5 12 12 22M12 2Q19 12 12 22",
+ funding:"M2 9L12 3L22 9L12 15ZM6 12V18Q12 22 18 18V12M22 9V17",
+ study:"M3 4Q8 3 12 7Q16 3 21 4V20Q16 19 12 22Q8 19 3 20ZM12 7V22",
+ building:"M4 22V6H14V22M14 10H20V22M2 22H22M7 10H10M7 14H10M7 18H10M17 14H18M17 18H18"
+};
+function amenityIcon(c:CanvasRenderingContext2D,name:string,r:Rect){
+ if(typeof Path2D==="undefined")return; // node geometry mock; real browser exercises paths
+ c.save();c.translate(r.x,r.y);c.scale(r.w/24,r.h/24);c.strokeStyle=NAVY;c.lineWidth=1.8;c.lineCap="round";c.lineJoin="round";c.stroke(new Path2D(ICON_PATHS[amenityKind(name)]));c.restore();
+}
+
 function amenities(c:CanvasRenderingContext2D,d:PackData,r:Rect,portrait:boolean){
- fill(c,r,GRAY);const cols=portrait?3:d.amenities.length,rows=Math.ceil(d.amenities.length/cols),cw=r.w/cols,ch=r.h/rows;
+ fill(c,r,GRAY);const cols=portrait?4:Math.min(8,d.amenities.length),rows=Math.ceil(d.amenities.length/cols),cw=r.w/cols,ch=r.h/rows;
  d.amenities.forEach((a,i)=>{const cell=slot(r,i%cols*cw,Math.floor(i/cols)*ch,cw,ch);if(i%cols)box(c,cell.x,cell.y+8,1,ch-16,"#d5dce3");
- const icon=Math.min(24,ch*.30);fill(c,slot(cell,(cw-icon)/2,5,icon,icon),d.accent);text(c,"✓",slot(cell,(cw-icon)/2,5,icon,icon),18,11,accentText(d.accent),900,1,"center");
- text(c,a,slot(cell,6,icon+9,cw-12,ch-icon-13),portrait?23:18,12,NAVY,700,2,"center");});
+ const icon=Math.min(32,ch*.38);amenityIcon(c,a,slot(cell,(cw-icon)/2,5,icon,icon));
+ text(c,a,slot(cell,6,icon+9,cw-12,ch-icon-13),portrait?22:18,11,NAVY,700,2,"center");});
 }
 const WAITING="Prefer a single room? Join ResKonnect’s waiting list for matching across residences. Subject to availability.";
 function roomBand(c:CanvasRenderingContext2D,d:PackData,r:Rect,portrait=false){
@@ -158,9 +196,9 @@ export function renderPoster(d:PackData,format:PackFormat){
  const t=b[1];fill(c,t,NAVY);box(c,32,t.y+14,115,5,d.accent);
  text(c,d.name.toUpperCase(),slot(t,32,26,520,t.h-36),64,32,WHITE,900,2);
  text(c,"STUDENT ACCOMMODATION",slot(t,580,12,385,t.h-24),32,24,WHITE,700,2);
- put(c,d.photos[0],b[2],true);information(c,d,b[3]);gallery(c,d,b[4]);amenities(c,d,b[5],true);roomBand(c,d,b[6],true);waitBand(c,b[7],d.accent);footer(c,d,b[8],true);
+ put(c,d.photos[0],b[2],true,d.focus,d.enhance);information(c,d,b[3]);gallery(c,d,b[4]);amenities(c,d,b[5],true);roomBand(c,d,b[6],true);waitBand(c,b[7],d.accent);footer(c,d,b[8],true);
  }else{
- const r=b[1];put(c,d.photos[0],slot(r,360,0,640,r.h),true);poly(c,[[0,r.y],[545,r.y],[395,r.y+r.h],[0,r.y+r.h]],NAVY);
+ const r=b[1];put(c,d.photos[0],slot(r,360,0,640,r.h),true,d.focus,d.enhance);poly(c,[[0,r.y],[545,r.y],[395,r.y+r.h],[0,r.y+r.h]],NAVY);
  // The entire text column is inside the NARROWEST part of the diagonal navy panel.
  text(c,d.name.toUpperCase(),slot(r,30,12,350,r.h*.52),57,28,WHITE,900,3);
  text(c,"STUDENT ACCOMMODATION",slot(r,30,r.h*.57,350,r.h*.22),35,22,d.accent,900,2);
@@ -173,7 +211,7 @@ export function renderPoster(d:PackData,format:PackFormat){
 export function renderShowcase(d:PackData,photo:HTMLImageElement,format:"original"|PackFormat="original"){
  const spec=format==="original"?{width:photo.naturalWidth,height:photo.naturalHeight}:FORMATS[format];
  const {el,c}=canvas(spec.width,spec.height);const h=spec.height/spec.width*1000;c.scale(spec.width/1000,spec.height/h);
- const frame={x:0,y:0,w:1000,h};fill(c,frame,NAVY);put(c,photo,frame);
+ const frame={x:0,y:0,w:1000,h};fill(c,frame,NAVY);put(c,photo,frame,false,undefined,d.enhance);
  // Scale branding using BOTH dimensions, so landscape headers and footers remain legible.
  const head=Math.min(112,Math.max(65,h*.08)),top=Math.min(38,h*.029),left=530;
  const headerRect=slot(frame,left,top,470,head);
@@ -189,7 +227,7 @@ export function renderShowcase(d:PackData,photo:HTMLImageElement,format:"origina
  text(c,d.name,slot(r,46,5,415,foot-10),27,16,WHITE,900,2);
  box(c,475,r.y+foot*.2,1,foot*.6,"#bfc9d4");
  text(c,d.area,slot(r,490,5,205,foot-10),21,14,WHITE,500,2);
- text(c,"ResKonnect",slot(r,710,5,130,foot-10),19,14,WHITE,700);
+ text(c,d.partner?"ResKonnect × "+d.name:"ResKonnect",slot(r,710,5,130,foot-10),19,11,WHITE,700,2);
  stripes(c,slot(r,855,0,145,foot));
  return el;
 }
