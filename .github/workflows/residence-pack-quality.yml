@@ -23,6 +23,16 @@ jobs:
       - run: node scripts/residence-pack-studio.test.mjs
       - run: npx playwright install --with-deps chromium
       - run: node scripts/residence-pack-browser.mjs
+      - name: Independently validate embedded fonts and selectable print text
+        run: |
+          sudo apt-get install -y poppler-utils
+          pdfinfo artifacts/residence-pack/Tenoseven-embedded-text-pdf.pdf
+          pdffonts artifacts/residence-pack/Tenoseven-embedded-text-pdf.pdf | tee /tmp/rk-print-fonts.txt
+          grep -E "yes[[:space:]]+no[[:space:]]+yes" /tmp/rk-print-fonts.txt
+          pdftotext -layout artifacts/residence-pack/Tenoseven-embedded-text-pdf.pdf /tmp/rk-print-text.txt
+          grep -F "063 732 3192" /tmp/rk-print-text.txt
+          grep -F "TENoseven" /tmp/rk-print-text.txt -i
+          pdftoppm -f 1 -l 1 -scale-to 1200 -png artifacts/residence-pack/Tenoseven-embedded-text-pdf.pdf artifacts/residence-pack/Tenoseven-vector-print-review
       - uses: actions/upload-artifact@v4
         if: always()
         with:
