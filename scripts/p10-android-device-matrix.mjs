@@ -14,7 +14,7 @@ const session={access_token:token,refresh_token:"fixture-refresh",token_type:"be
 const storageKey="sb-mefjzkhobkltlbmhusdh-auth-token";
 const guideStorageKey=`rk_native_guide_v1_${user.id}`;
 const profile={id:user.id,full_name:"Device Matrix Student",phone:"0820000000",student_number:"DEVICE001",campus:"Pretoria West (Main Campus)",course:"Marketing",year_of_study:"3",applicant_stage:"university_student"};
-const residence={id:"92000000-0000-4000-8000-000000000001",slug:"device-fixture-residence",name:"Device Fixture Residence",address:"Pretoria",campus:"Pretoria West (Main Campus)",price:3500,private_price:3500,available_spots:5,is_visible:true,discovery_placement:"promote",latitude:-25.754,longitude:28.188,room_type:"single",images:[],image_url:null};
+const residence={id:"92000000-0000-4000-8000-000000000001",slug:"device-fixture-residence",name:"Device Fixture Residence",address:"Pretoria",city:"Pretoria",canonical_city:"Pretoria",campus:"Pretoria West (Main Campus)",price:3500,private_price:3500,available_spots:5,is_visible:true,discovery_placement:"promote",latitude:-25.754,longitude:28.188,room_type:"single",images:[],image_url:null};
 const tour={tour:{id:"93000000-0000-4000-8000-000000000001",title:"Native Device Fixture 360",workspace_type:"standalone"},workspace:{type:"standalone",label:"Native Device Fixture 360"},residence:null,scenes:[{id:"94000000-0000-4000-8000-000000000001",name:"Room",area_type:"room",is_start:true,panorama_url:"data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2216%22%3E%3Crect width=%2232%22 height=%2216%22 fill=%22%23111%22/%3E%3C/svg%3E",quality_score:90}],hotspots:[],connections:[]};
 
 const profiles=[
@@ -35,7 +35,8 @@ async function api(route){
   if(path.includes("/rest/v1/rpc/my_reskonnect_command_centre"))return json(route,{profile,living:{application_count:0,approved_count:0,recent:[]},timeline:[],notifications:[]});
   if(path.includes("/rest/v1/rpc/virtual_tour_public_snapshot"))return json(route,tour);
   if(path.includes("/rest/v1/rpc/record_virtual_tour_event"))return json(route,true);
-  if(path.includes("/rest/v1/residences"))return json(route,[residence]);
+  if(path==="/rest/v1/reskonnect_public_catalog_v")return json(route,[{...residence,latitude:null,longitude:null,address:"Pretoria"}]);
+  if(path==="/rest/v1/residences")return json(route,[residence]);
   if(path.includes("/rest/v1/residence_room_types"))return json(route,[]);
   if(path.includes("/rest/v1/profiles"))return json(route,route.request().headers().accept?.includes("object")?profile:[profile]);
   if(path.includes("/rest/v1/resmap_campuses"))return json(route,[{id:"c1",campus_key:"pretoria-west",name:"Pretoria West (Main Campus)",latitude:-25.754,longitude:28.188,is_active:true}]);
@@ -134,9 +135,9 @@ try{
       await page.evaluate(()=>window.dispatchEvent(new CustomEvent("rk-network-recovered")));
       await page.getByText(/live service is not responding/i).waitFor({state:"detached",timeout:5000});
       await page.evaluate(()=>window.dispatchEvent(new CustomEvent("rk-auth-service-degraded")));
-      await page.getByText(/sign-in is temporarily unavailable on the server/i).waitFor({timeout:5000});
+      await page.getByText(/sign[-\s]in is temporarily unavailable on the server/i).waitFor({timeout:5000});
       await page.evaluate(()=>window.dispatchEvent(new CustomEvent("rk-auth-service-recovered")));
-      await page.getByText(/sign-in is temporarily unavailable on the server/i).waitFor({state:"detached",timeout:5000});
+      await page.getByText(/sign[-\s]in is temporarily unavailable on the server/i).waitFor({state:"detached",timeout:5000});
       console.log("PASS",p.name,"offline/reconnect/network transition");
 
       await page.close();
