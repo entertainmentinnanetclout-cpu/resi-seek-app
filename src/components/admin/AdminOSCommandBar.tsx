@@ -1,3 +1,4 @@
+import {MARKETING_STUDIO_PATH,canOpenMarketingStudio} from "@/lib/marketing/studioNavigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -99,6 +100,7 @@ export default function AdminOSCommandBar() {
     navigate(url);
   };
 
+  const studioItem=canOpenMarketingStudio(isGodMode,adminDepartments)?<CommandItem value="Marketing Studio residence poster export pack Instagram TikTok print" onSelect={()=>go(MARKETING_STUDIO_PATH)}><Building2 className="mr-2 h-4 w-4"/><span>Marketing Studio</span></CommandItem>:null;
   const officeItems = offices.map((item) => (
     <CommandItem
       key={item.key}
@@ -177,6 +179,7 @@ export default function AdminOSCommandBar() {
             </div>
           )}
 
+          {studioItem&&<CommandGroup heading="Quick tools">{studioItem}</CommandGroup>}
           {!query.trim() && (
             <CommandGroup heading="Departments & offices">{officeItems}</CommandGroup>
           )}
