@@ -58,8 +58,31 @@ function validate(d:PackData){
 }
 function canvas(w:number,h:number){const el=document.createElement("canvas");el.width=w;el.height=h;const c=el.getContext("2d");if(!c)throw new Error("Canvas unavailable");c.imageSmoothingQuality="high";return {el,c};}
 function accentText(hex:string){const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.179?NAVY:WHITE;}
+
+function renderPortrait(d:PackData){
+ const {el,c}=canvas(FORMATS.tiktok.width,FORMATS.tiktok.height);const w=1000,h=FORMATS.tiktok.height/FORMATS.tiktok.width*w;c.scale(FORMATS.tiktok.width/w,FORMATS.tiktok.height/h);
+ const header=h*.067,title=h*.102,hero=h*.28,info=h*.067,gallery=h*.12,amen=h*.118,room=h*.055,wait=h*.092;
+ box(c,0,0,w,h,WHITE);
+ image(c,d.logo,28,header*.09,85,header*.82);label(c,"ResKonnect",125,header*.24,360,39,NAVY,900);label(c,"STUDENT ACCOMMODATION & OPPORTUNITIES",125,header*.64,360,12,NAVY,700);
+ box(c,520,header*.12,1,header*.76,"#ccd2db");
+ if(d.partner)image(c,d.partner,545,header*.1,300,header*.8);else{label(c,d.name.toUpperCase(),545,header*.28,300,25);label(c,"STUDENT ACCOMMODATION",545,header*.62,300,13);}stripe(c,w,0,105);
+ let y=header;box(c,0,y,w,title,NAVY);box(c,32,y+14,115,5,d.accent);
+ lines(c,d.name.toUpperCase(),32,y+31,520,49,52,2,WHITE,900);lines(c,"STUDENT ACCOMMODATION",580,y+title*.36,388,31,36,2,WHITE,700);
+ y+=title;image(c,d.photos[0],0,y,w,hero,true);
+ y+=hero;box(c,0,y,w,info,GRAY);lines(c,d.area,30,y+info*.16,255,28,31,2);box(c,295,y+info*.1,1,info*.8,"#c9d0d9");lines(c,d.campus,310,y+info*.16,335,24,27,3);box(c,660,y,340,info,d.accent);
+ const ac=accentText(d.accent);
+ label(c,d.reservationsOpen?"RESERVATIONS OPEN":"VIEW LISTING",680,y+info*.17,300,23,ac);label(c,d.reservationsOpen?"2027":"RESKONNECT",680,y+info*.46,300,44,ac,900);
+ y+=info;const n=Math.min(3,d.photos.length-1);for(let i=0;i<n;i++)image(c,d.photos[i+1],i*w/n+2,y,w/n-4,gallery,true);
+ y+=gallery;box(c,0,y,w,amen,GRAY);const cols=3,rows=Math.ceil(d.amenities.length/cols),ch=amen/rows,cw=w/cols;
+ d.amenities.forEach((a,i)=>{const x=i%cols*cw,yy=y+Math.floor(i/cols)*ch;box(c,x+cw/2-12,yy+ch*.13,24,24,d.accent);label(c,"✓",x+cw/2-8,yy+ch*.13,20,21,ac,900);label(c,a,x+12,yy+ch*.52,cw-24,23);});
+ y+=amen;box(c,0,y,w,room,d.accent);label(c,d.rooms,32,y+room*.12,936,32,ac,900);label(c,d.funding||"Enquire about availability.",32,y+room*.57,936,19,ac,500);
+ y+=room;box(c,0,y,w,wait,WHITE);box(c,30,y+12,4,wait-24,d.accent);label(c,"RESKONNECT PLATFORM FEATURE",50,y+14,900,19,NAVY,700);label(c,"Single Room Waiting List",50,y+44,900,34,NAVY,900);lines(c,"Prefer a single room? Join ResKonnect’s waiting list for matching across residences. Subject to availability.",50,y+90,900,24,28,2,NAVY,500);
+ y+=wait;const footer=h-y;box(c,0,y,w,footer,NAVY);label(c,d.reservationsOpen?"RESERVE ON RESKONNECT":"VIEW ON RESKONNECT",32,y+15,890,22,WHITE,700);label(c,BRAND.contact.website,32,y+47,890,42,WHITE,900);box(c,32,y+103,920,1,"#708093");label(c,BRAND.contact.phone,32,y+116,490,36,WHITE,900);label(c,"WhatsApp & calls",540,y+124,330,24,WHITE,500);stripe(c,w,h-100,100);
+ return el;
+}
+
 export function renderPoster(d:PackData,format:PackFormat){
- validate(d);const spec=FORMATS[format],{el,c}=canvas(spec.width,spec.height);const w=1000,h=spec.height/spec.width*1000;c.scale(spec.width/w,spec.height/h);
+ validate(d);if(format==="tiktok")return renderPortrait(d);const spec=FORMATS[format],{el,c}=canvas(spec.width,spec.height);const w=1000,h=spec.height/spec.width*1000;c.scale(spec.width/w,spec.height/h);
  // Fixed proportions per format, not a scaled square. Only photo and approved data vary.
  const header=h*.115,hero=h*.318,info=h*.077,gallery=h*.20,amen=h*.075,rooms=h*.125,footer=h-header-hero-info-gallery-amen-rooms;
  box(c,0,0,w,h,WHITE);
@@ -106,7 +129,7 @@ export function renderShowcase(d:PackData,photo:HTMLImageElement,format:"origina
  image(c,d.logo,left+head*.55,top+head*.08,head*.76,head*.84);
  const sep=left+head*1.45;box(c,sep,top+head*.17,1,head*.66,"#7a8692");
  if(d.partner)image(c,d.partner,sep+14,top+head*.08,w-sep-28,head*.84);else label(c,d.name,sep+14,top+head*.34,w-sep-28,22,NAVY,900);
- c.save();c.globalAlpha=.16;image(c,d.logo,w*.435,h*.43,w*.13,w*.13);c.restore();
+ c.save();c.globalAlpha=.16;image(c,d.logo,w*.435,(h-w*.13)/2,w*.13,w*.13);c.restore();
  const foot=Math.min(h*.055,110),y=h-foot;box(c,0,y,w,foot,"rgba(13,29,45,.83)");
  box(c,30,y+foot*.24,4,foot*.52,d.accent);
  label(c,d.name,49,y+foot*.31,420,25,WHITE,900);
