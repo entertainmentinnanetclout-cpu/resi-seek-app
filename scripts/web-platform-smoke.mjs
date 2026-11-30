@@ -286,17 +286,17 @@ try {
         return (await resilientSupabaseFetch(EXTERNAL_SUPABASE_URL+"/auth/v1/user")).status;
       });
       assert.equal(authStatus,503,"real transport did not receive mocked Auth outage");
-      await connectivityPage.getByText(/sign-in is temporarily unavailable on the server/).waitFor({ timeout: 5_000 });
+      await connectivityPage.getByText(/sign[-\s]in is temporarily unavailable on the server/).waitFor({ timeout: 5_000 });
       // A successful unrelated REST response must not hide an Auth outage.
       await connectivityPage.evaluate(() => window.dispatchEvent(new CustomEvent("rk-network-recovered")));
-      await connectivityPage.getByText(/sign-in is temporarily unavailable on the server/).waitFor({ timeout: 5_000 });
+      await connectivityPage.getByText(/sign[-\s]in is temporarily unavailable on the server/).waitFor({ timeout: 5_000 });
       network.authUnavailable=false;
       const recoveredStatus=await connectivityPage.evaluate(async () => {
         const {resilientSupabaseFetch,EXTERNAL_SUPABASE_URL}=await import("/src/integrations/supabase/client.ts");
         return (await resilientSupabaseFetch(EXTERNAL_SUPABASE_URL+"/auth/v1/user")).status;
       });
       assert.equal(recoveredStatus,200,"real transport did not receive mocked Auth recovery");
-      await connectivityPage.getByText(/sign-in is temporarily unavailable on the server/).waitFor({ state: "detached", timeout: 5_000 });
+      await connectivityPage.getByText(/sign[-\s]in is temporarily unavailable on the server/).waitFor({ state: "detached", timeout: 5_000 });
       await connectivityPage.close();
 
       await context.close();
