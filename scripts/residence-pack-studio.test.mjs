@@ -5,7 +5,7 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const src=read("src/lib/marketing/residencePack.ts");
 const transpile=source=>ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 const asModule=async source=>import("data:text/javascript;base64,"+Buffer.from(transpile(source)).toString("base64"));
-const {fitRect,FORMATS,renderPoster,renderShowcase,TEMPLATE_VERSION}=await asModule(src.replace('import { BRAND } from "@/constants/brand";','const BRAND={contact:{website:"www.reskonnect.org",phone:"063 732 3192"}};'));
+const {fitRect,FORMATS,renderPoster,renderShowcase,TEMPLATE_VERSION,bands}=await asModule(src.replace('import { BRAND } from "@/constants/brand";','const BRAND={contact:{website:"www.reskonnect.org",phone:"063 732 3192"}};'));
 assert.deepEqual(FORMATS.square.width,FORMATS.square.height);
 assert.equal(FORMATS.instagram.width/FORMATS.instagram.height,4/5);
 assert.equal(FORMATS.tiktok.width/FORMATS.tiktok.height,9/16);
@@ -19,6 +19,7 @@ globalThis.document={createElement(){return {width:0,height:0,getContext:mockCon
 const photo={naturalWidth:1280,naturalHeight:960},logo={naturalWidth:512,naturalHeight:512},partner={naturalWidth:250,naturalHeight:90};
 const fixture={name:"Tenoseven Court",area:"Soshanguve",campus:"Soshanguve North & South campuses",accent:"#e6ab00",amenities:["Student transport","WiFi","Laundry","Security","Private-paying"],rooms:"Sharing rooms",reservationsOpen:true,funding:"Private-paying",photos:[photo,photo,photo,photo],logo,partner};
 for(const [format,spec] of Object.entries(FORMATS)){
+ const rows=bands(format);assert.equal(rows[0].y,0);assert.ok(rows.every((r,i)=>r.h>0&&(!i||Math.abs(rows[i-1].y+rows[i-1].h-r.y)<1e-6)));assert.ok(Math.abs(rows.at(-1).y+rows.at(-1).h-spec.height/spec.width*1000)<1e-6);assert.ok(rows.at(-1).h>=90,"Footer must retain its full safe height");
  const canvas=renderPoster(fixture,format);assert.equal(canvas.width,spec.width);assert.equal(canvas.height,spec.height);
  const show=renderShowcase(fixture,photo,format);assert.equal(show.width,spec.width);assert.equal(show.height,spec.height);
 }
@@ -37,6 +38,8 @@ await assert.rejects(()=>packZip([{name:"../bad",blob:new Blob(["x"])}]),/Invali
 const ui=read("src/components/admin/ResidencePackStudio.tsx");
 assert.ok(ui.includes("BRAND.logos.icon")&&ui.includes("renderPoster")&&ui.includes("renderShowcase")&&ui.includes("packZip"));
 assert.ok(ui.includes("if(!approved||!preview)return;"));
+assert.ok(ui.includes("posterFiles.current[format]")&&ui.includes("posterFiles.current[key]")&&ui.includes("Inspect at 100% (actual pixels)"));
+assert.ok(src.includes("actualBoundingBoxAscent")&&src.includes("actualBoundingBoxDescent")&&src.includes("Invalid template slot"));
 assert.ok(read("src/pages/admin/AdminMediaHub.tsx").includes('<TabsContent value="residence-packs"><ResidencePackStudio'));
 assert.ok(TEMPLATE_VERSION);
 console.log("Residence pack geometry, data safeguards, export dimensions and ZIP checks passed. Real browser golden-image review remains required.");
