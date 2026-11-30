@@ -228,7 +228,7 @@ try {
   const priorAccessFailures=failure.accessFailureHits;
   if(await page.getByLabel("Account security verification").count())await page.locator("[data-fixture-captcha-ready=true]").waitFor({state:"attached",timeout:10000});
   await page.getByRole("button",{name:"Sign In",exact:true}).click();
-  try{await page.getByText(/Your signed-in session is saved, but account permissions could not be verified/).waitFor({timeout:35000});}catch(error){console.error("Fixture auth diagnostic",{loginHits:failure.loginHits,accessFailureHits:failure.accessFailureHits,url:page.url(),alerts:await page.getByRole("alert").allTextContents(),body:(await page.locator("body").innerText()).slice(0,1400)});throw error;}
+  try{await page.getByText(/Your signed[-\s]in session is saved, but account permissions could not be verified/).waitFor({timeout:35000});}catch(error){console.error("Fixture auth diagnostic",{loginHits:failure.loginHits,accessFailureHits:failure.accessFailureHits,url:page.url(),alerts:await page.getByRole("alert").allTextContents(),body:(await page.locator("body").innerText()).slice(0,1400)});throw error;}
   assert.ok(page.url().endsWith("/auth"),"auth page redirected before access verification");
   assert.ok(failure.accessFailureHits>priorAccessFailures,"the mocked permissions outage was not actually exercised");
   failure.accessHeld=false;
