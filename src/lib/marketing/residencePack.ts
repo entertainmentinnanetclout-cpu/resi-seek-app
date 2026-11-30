@@ -78,7 +78,7 @@ function slot(parent:Rect,x:number,y:number,w:number,h:number){return within({x:
 function put(c:CanvasRenderingContext2D,img:HTMLImageElement,r:Rect,cover=false,focus?:{x:number;y:number},enhance=false){image(c,img,r.x,r.y,r.w,r.h,cover,focus,enhance);}
 export type PrintText={value:string;x:number;y:number;size:number;weight:number;color:string;positions:number[]};
 const printText=new WeakMap<CanvasRenderingContext2D,PrintText[]>();
-function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:number,color=NAVY,weight=700,maxLines=1,align:"left"|"center"="left"){
+function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:number,color=NAVY,weight=700,maxLines=1,align:"left"|"center"="left",lineSpacing=1.22){
  const s=value.trim();if(!s)return;
  c.textAlign="left";c.textBaseline="alphabetic";
  for(let n=size;n>=min;n--){
@@ -88,7 +88,7 @@ function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:num
   const words=s.split(/\s+/);const ls:string[]=[];let line="";
   for(const word of words){const next=line?line+" "+word:word;if(line&&width(next)>usable&&maxLines>1){ls.push(line);line=word;}else line=next;}
   if(line)ls.push(line);
-  const step=n*1.22;
+  const step=n*lineSpacing;
   if(ls.length>maxLines||ls.some(v=>width(v)>usable)||ls.length*step>r.h-2)continue;
   // Real glyph metrics, including overhang, are checked before drawing.
   const glyphs=ls.map((v,i)=>{const m=c.measureText(v),left=m.actualBoundingBoxLeft||0,right=m.actualBoundingBoxRight||m.width,ascent=m.actualBoundingBoxAscent||n*.78,descent=m.actualBoundingBoxDescent||n*.22;const x=r.x+2+left+(align==="center"?(usable-width(v))/2:0),y=r.y+(r.h-ls.length*step)/2+i*step+(step-ascent-descent)/2+ascent;return {v,x,y,left,right,ascent,descent};});
@@ -99,12 +99,12 @@ function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:num
 }
 function stripes(c:CanvasRenderingContext2D,r:Rect){
  c.save();c.beginPath();c.rect(r.x,r.y,r.w,r.h);c.clip();
- const slant=Math.min(r.h*.40,r.w*.30),step=(r.w-slant)/4;
- STRIPES.forEach((color,i)=>{const x=r.x+i*step;poly(c,[[x,r.y+r.h],[x+slant,r.y],[x+step+slant,r.y],[x+step,r.y+r.h]],color);});c.restore();
+ const slant=Math.min(r.h*1.12,r.w*.82),step=Math.max(13,(r.w-slant*.35)/4),gap=2;
+ STRIPES.forEach((color,i)=>{const x=r.x+i*step;poly(c,[[x,r.y+r.h],[x+slant,r.y],[x+step-gap+slant,r.y],[x+step-gap,r.y+r.h]],color);});c.restore();
 }
 function fill(c:CanvasRenderingContext2D,r:Rect,color:string){box(c,r.x,r.y,r.w,r.h,color);}
 function header(c:CanvasRenderingContext2D,d:PackData,r:Rect){
- fill(c,r,WHITE);put(c,d.logo,slot(r,25,8,85,r.h-16));
+ fill(c,r,WHITE);put(c,d.logo,slot(r,18,5,100,r.h-10));
  text(c,"ResKonnect",slot(r,121,12,370,r.h*.49),42,32,NAVY,900);
  text(c,"STUDENT ACCOMMODATION & OPPORTUNITIES",slot(r,121,r.h*.60,370,r.h*.26),12,10,NAVY,700);
  box(c,520,r.y+12,1,r.h-24,"#cbd3dc");
@@ -115,9 +115,9 @@ function header(c:CanvasRenderingContext2D,d:PackData,r:Rect){
  stripes(c,slot(r,855,0,145,r.h));
 }
 function information(c:CanvasRenderingContext2D,d:PackData,r:Rect){
- fill(c,r,GRAY);text(c,d.area,slot(r,30,7,245,r.h-14),27,17,NAVY,900,2);
+ fill(c,r,GRAY);text(c,d.area.toUpperCase(),slot(r,30,7,245,r.h-14),27,17,NAVY,900,2);
  box(c,295,r.y+9,1,r.h-18,"#c9d0d9");
- text(c,d.campus,slot(r,310,7,335,r.h-14),24,15,NAVY,700,3);
+ text(c,d.campus.toUpperCase(),slot(r,310,7,335,r.h-14),24,15,NAVY,700,3);
  fill(c,slot(r,660,0,340,r.h),d.accent);const ac=accentText(d.accent);
  text(c,d.reservationsOpen?"2027":"VIEW",slot(r,676,6,125,r.h-12),48,34,ac,900);
  text(c,d.reservationsOpen?"RESERVATIONS OPEN":"ON RESKONNECT",slot(r,812,6,170,r.h-12),20,15,ac,900,2);
@@ -213,8 +213,8 @@ export function renderPoster(d:PackData,format:PackFormat,vectorText?:PrintText[
  }else{
  const r=b[1];put(c,d.photos[0],slot(r,360,0,640,r.h),true,d.focus,d.enhance);poly(c,[[0,r.y],[545,r.y],[395,r.y+r.h],[0,r.y+r.h]],NAVY);
  // The entire text column is inside the NARROWEST part of the diagonal navy panel.
- text(c,d.name.toUpperCase(),slot(r,30,12,350,r.h*.52),57,28,WHITE,900,3);
- text(c,"STUDENT ACCOMMODATION",slot(r,30,r.h*.57,350,r.h*.22),35,22,d.accent,900,2);
+ text(c,d.name.toUpperCase(),slot(r,30,12,350,r.h*.52),60,28,WHITE,900,3,"left",1.08);
+ text(c,"STUDENT ACCOMMODATION",slot(r,30,r.h*.57,350,r.h*.22),35,22,d.accent,900,2,"left",1.10);
  box(c,32,r.y+r.h*.82,116,5,d.accent);
  text(c,"Student living in "+d.area,slot(r,30,r.h*.85,350,r.h*.13),20,13,WHITE,500,2);
  information(c,d,b[2]);gallery(c,d,b[3]);amenities(c,d,b[4],false);roomBand(c,d,b[5]);footer(c,d,b[6]);
