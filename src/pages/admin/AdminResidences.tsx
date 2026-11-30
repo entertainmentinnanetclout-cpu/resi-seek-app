@@ -1,3 +1,4 @@
+import ResidenceMarketingQuickTools from "@/components/admin/ResidenceMarketingQuickTools";
 import { useEffect, useState } from "react";
 import SEO from "@/components/SEO";
 import { Link } from "react-router-dom";
@@ -1008,7 +1009,7 @@ export const AdminResidencesContent = () => {
                             aria-label={`Select ${residence.name}`}
                           />
                         </TableCell>
-                        <TableCell className="font-medium">{residence.name}</TableCell>
+                        <TableCell className="font-medium"><div className="space-y-2"><div>{residence.name}</div><ResidenceMarketingQuickTools residenceId={residence.id} name={residence.name} published={residence.is_visible===true}/></div></TableCell>
                         <TableCell>{residence.campus || "-"}</TableCell>
                         <TableCell>R{residence.price.toLocaleString()}</TableCell>
                         <TableCell>{residence.available_spots}/{residence.capacity}</TableCell>
