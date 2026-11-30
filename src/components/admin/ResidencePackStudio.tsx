@@ -1,0 +1,131 @@
+import {useEffect,useRef,useState} from "react";
+import {Button} from "@/components/ui/button";
+import {supabase} from "@/integrations/supabase/client";
+import {BRAND} from "@/constants/brand";
+import {FORMATS,TEMPLATE_VERSION,loadPackImage,readLocalImage,renderPoster,renderShowcase,exportPng,type PackData,type PackFormat} from "@/lib/marketing/residencePack";
+
+type Listing={id:string;name:string;city:string|null;canonical_city:string|null;campus:string|null;brand_accent_color:string|null;amenities:string[]|null;room_types:string[]|null;accepts_nsfas:boolean|null;accepts_private:boolean|null;reservations_2027_open:boolean|null;image_url:string|null;cover_image_url:string|null;images:unknown};
+const photoUrl=(v:unknown)=>typeof v==="string"?v: v&&typeof v==="object"&&"url" in v&&typeof v.url==="string"?v.url:"";
+const clean=(v:string)=>v.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"residence";
+const initial={area:"",campus:"",accent:"#e6ab00",amenities:[] as string[],rooms:"",funding:"",reservationsOpen:false};
+const field="w-full rounded-md border bg-background px-3 py-2 text-sm";
+
+export default function ResidencePackStudio(){
+ const [list,setList]=useState<Listing[]>([]);
+ const [selected,setSelected]=useState("");
+ const [draft,setDraft]=useState(initial);
+ const [photos,setPhotos]=useState<HTMLImageElement[]>([]);
+ const [partner,setPartner]=useState<HTMLImageElement|undefined>();
+ const [logo,setLogo]=useState<HTMLImageElement|null>(null);
+ const [format,setFormat]=useState<PackFormat>("square");
+ const [approved,setApproved]=useState(false);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const [notice,setNotice]=useState("");
+ const [preview,setPreview]=useState<string>("");
+ const [photoPending,setPhotoPending]=useState(false);
+ const runId=useRef(0);
+ const previewUrl=useRef("");
+ const row=list.find(r=>r.id===selected);
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   try{
+    // Existing AdminOS route and RLS remain authoritative; no service credentials.
+    const {data,error}=await (supabase as any).from("residences").select("id,name,city,canonical_city,campus,brand_accent_color,amenities,room_types,accepts_nsfas,accepts_private,reservations_2027_open,image_url,cover_image_url,images").eq("is_visible",true).order("name").limit(1000);
+    if(error)throw error;
+    if(active)setList(data||[]);
+    const emblem=await loadPackImage(BRAND.logos.icon);
+    if(active)setLogo(emblem);
+   }catch(e){if(active)setError(e instanceof Error?e.message:"Unable to load catalogue or official logo.");}
+  }
+  void load();
+  return()=>{active=false;runId.current++;if(previewUrl.current)URL.revokeObjectURL(previewUrl.current);};
+ },[]);
+ function invalidate(){setApproved(false);setPreview("");if(previewUrl.current){URL.revokeObjectURL(previewUrl.current);previewUrl.current="";}}
+ function change<K extends keyof typeof initial>(key:K,value:typeof initial[K]){invalidate();setDraft(d=>({...d,[key]:value}));}
+ async function select(id:string){
+  const current=++runId.current;const r=list.find(x=>x.id===id);
+  setSelected(id);setPhotos([]);setPartner(undefined);setError("");setNotice("");invalidate();
+  if(!r){setDraft(initial);return;}
+  const amenities=Array.isArray(r.amenities)?r.amenities.filter(a=>typeof a==="string").slice(0,6):[];
+  const roomNames:Record<string,string>={single:"Single",sharing:"Sharing",bachelor:"Bachelor"};
+  const rooms=(r.room_types||[]).map(v=>roomNames[v.toLowerCase()]).filter(Boolean);
+  setDraft({area:r.canonical_city||r.city||"",campus:r.campus||"",accent:/^#[0-9a-f]{6}$/i.test(r.brand_accent_color||"")?r.brand_accent_color!:"#e6ab00",amenities,rooms:rooms.length?rooms.join(" & ")+" rooms":"",funding:[r.accepts_nsfas?"NSFAS":null,r.accepts_private?"Private-paying":null].filter(Boolean).join(" / "),reservationsOpen:r.reservations_2027_open===true});
+  setPhotoPending(true);
+  const urls=Array.from(new Set([r.cover_image_url,r.image_url,...(Array.isArray(r.images)?r.images.map(photoUrl):[])].filter((v):v is string=>typeof v==="string"&&/^https?:\/\//i.test(v)))).slice(0,24);
+  const results=await Promise.allSettled(urls.map(loadPackImage));
+  if(current!==runId.current)return;
+  setPhotos(results.flatMap(v=>v.status==="fulfilled"?[v.value]:[]));
+  setPhotoPending(false);
+  const failures=results.filter(v=>v.status==="rejected").length;
+  if(failures)setNotice(failures+" listing photo(s) could not load. Upload the originals before approval.");
+ }
+ async function upload(files:FileList|null,kind:"photos"|"partner"){
+  if(!files?.length)return;
+  const current=++runId.current;setPhotoPending(true);setError("");invalidate();
+  try{
+   const decoded=await Promise.all(Array.from(files).slice(0,24).map(readLocalImage));
+   if(current!==runId.current)return;
+   if(kind==="partner")setPartner(decoded[0]);else setPhotos(decoded);
+  }catch(e){if(current===runId.current)setError(e instanceof Error?e.message:"Image upload failed");}
+  finally{if(current===runId.current)setPhotoPending(false);}
+ }
+ function data():PackData{
+  if(!row||!logo)throw new Error("Select a residence and load the official ResKonnect logo.");
+  return {name:row.name,...draft,logo,partner,photos};
+ }
+ function move(i:number){invalidate();setPhotos(old=>[old[i],...old.filter((_,index)=>index!==i)]);}
+ async function showPreview(){
+  setError("");setBusy(true);
+  try{
+   const blob=await exportPng(renderPoster(data(),format));const url=URL.createObjectURL(blob);
+   if(previewUrl.current)URL.revokeObjectURL(previewUrl.current);
+   previewUrl.current=url;setPreview(url);setApproved(false);
+  }catch(e){setError(e instanceof Error?e.message:"Preview failed");}
+  finally{setBusy(false);}
+ }
+ async function download(kind:"poster"|"showcase",index=0,showcaseFormat:"original"|PackFormat="original"){
+  if(!approved||!preview)return;
+  setError("");setBusy(true);
+  try{
+   const d=data();const canvas=kind==="poster"?renderPoster(d,format):renderShowcase(d,d.photos[index],showcaseFormat);
+   const blob=await exportPng(canvas);const url=URL.createObjectURL(blob);
+   const a=document.createElement("a");a.href=url;a.download=clean(d.name)+"-"+(kind==="poster"?"poster-"+format:"showcase-"+(index+1)+"-"+showcaseFormat)+".png";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),3000);
+  }catch(e){setError(e instanceof Error?e.message:"Export failed");}
+  finally{setBusy(false);}
+ }
+ return <section className="space-y-4 rounded-xl border p-4">
+  <div><h2 className="text-xl font-black">Residence Marketing Studio</h2><p className="text-sm text-muted-foreground">Locked {TEMPLATE_VERSION} · Original photographs · Official logo · No generative artwork</p></div>
+  <fieldset disabled={busy||photoPending} className="space-y-4 disabled:opacity-70">
+   <label className="block space-y-1"><span className="text-sm font-semibold">Residence</span><select className={field} value={selected} onChange={e=>void select(e.target.value)}><option value="">Select published residence</option>{list.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+   {row&&<>
+    <div className="grid gap-3 sm:grid-cols-2">
+     <label className="space-y-1 text-sm">Public suburb / city<input className={field} value={draft.area} onChange={e=>change("area",e.target.value)}/></label>
+     <label className="space-y-1 text-sm">Confirmed campus(es)<input className={field} value={draft.campus} onChange={e=>change("campus",e.target.value)}/></label>
+     <label className="space-y-1 text-sm">Residence accent<input className={field} type="color" value={draft.accent} onChange={e=>change("accent",e.target.value)}/></label>
+     <label className="space-y-1 text-sm">Verified amenities (one per line, max six)<textarea className={field} rows={4} value={draft.amenities.join("\n")} onChange={e=>change("amenities",e.target.value.split("\n"))}/></label>
+    </div>
+    <p className="text-xs text-muted-foreground">Room categories, reservation status and funding are read from the listing; no vacancy or accreditation guarantee is added.</p>
+    <p className="text-sm">{draft.rooms||"No verified room categories"} · {draft.funding||"Funding not recorded"} · {draft.reservationsOpen?"2027 reservations open":"View listing"}</p>
+    <div className="grid gap-3 sm:grid-cols-2">
+     <label className="space-y-1 text-sm">Replace with original residence photos<input type="file" className={field} accept="image/png,image/jpeg,image/webp" multiple onChange={e=>void upload(e.target.files,"photos")}/></label>
+     <label className="space-y-1 text-sm">Optional official residence logo<input type="file" className={field} accept="image/png,image/jpeg,image/webp" onChange={e=>void upload(e.target.files,"partner")}/></label>
+    </div>
+    {partner&&<div className="flex items-center gap-3"><img src={partner.src} alt="Residence logo" className="max-h-20 max-w-32 object-contain"/><Button variant="outline" size="sm" onClick={()=>{invalidate();setPartner(undefined);}}>Use residence name instead</Button></div>}
+    <p className="text-sm font-semibold">Photo order · Select a photograph to make it the main visual</p>
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{photos.map((p,i)=><button type="button" key={i} onClick={()=>move(i)} className="overflow-hidden rounded-md border text-xs"><img src={p.src} alt={"Photo "+(i+1)} className="aspect-square w-full object-cover"/><span>{i===0?"Main photo":"Photo "+(i+1)} · {p.naturalWidth}×{p.naturalHeight}</span></button>)}</div>
+    <label className="block space-y-1 text-sm">Export format<select className={field} value={format} onChange={e=>{invalidate();setFormat(e.target.value as PackFormat);}}>{Object.entries(FORMATS).map(([k,v])=><option key={k} value={k}>{v.label} — {v.width}×{v.height}</option>)}</select></label>
+    <Button onClick={()=>void showPreview()} disabled={!logo||photos.length<3}>Generate locked preview</Button>
+   </>}
+  </fieldset>
+  {photoPending&&<p role="status">Loading original images…</p>}
+  {notice&&<p className="text-sm text-amber-700">{notice}</p>}
+  {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+  {preview&&<div className="space-y-3"><img alt="Exact poster export preview" src={preview} className="mx-auto max-h-[680px] max-w-full object-contain border"/>
+    <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/>I verified the official logos, photos, public area, campus and amenities. Approve this pack for export.</label>
+    <Button disabled={!approved||busy} onClick={()=>void download("poster")}>Download poster PNG</Button>
+    <div className="space-y-2"><h3 className="font-semibold">Individual showcase exports</h3>{photos.map((_,i)=><div key={i} className="flex flex-wrap items-center gap-2"><span className="text-sm">Photo {i+1}</span><Button size="sm" variant="outline" disabled={!approved||busy} onClick={()=>void download("showcase",i)}>Original</Button><Button size="sm" variant="outline" disabled={!approved||busy} onClick={()=>void download("showcase",i,format)}>{FORMATS[format].label}</Button></div>)}</div>
+  </div>}
+ </section>;
+}
