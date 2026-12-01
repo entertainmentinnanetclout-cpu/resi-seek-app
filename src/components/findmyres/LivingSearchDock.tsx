@@ -19,9 +19,9 @@ export default function LivingSearchDock({compact=false}:{compact?:boolean}){
   navigate("/findmyres"+(params.toString()?"?"+params.toString():"")+"#results");
  };
  const ai=()=>{
-  const params=new URLSearchParams({discovery:"discover"});
+  const params=new URLSearchParams();
   if(query.trim())params.set("query",query.trim().slice(0,100));
-  navigate("/findmyres?"+params.toString());
+  navigate("/directory/residences"+(params.toString()?"?"+params.toString():""));
  };
  return <section aria-label="Find accommodation fast" className="relative z-10 bg-[#f8fafc] py-5 sm:py-7">
   <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
@@ -40,7 +40,7 @@ export default function LivingSearchDock({compact=false}:{compact?:boolean}){
       <Search className="mr-2 h-4 w-4"/>Search rooms
      </Button>
      <Button type="button" variant="outline" onClick={ai} className="h-12 rounded-xl border-[#f5b32f] bg-[#fff7e4] px-5 font-black text-[#071326] hover:bg-[#ffedbb]">
-      <Sparkles className="mr-2 h-4 w-4"/>AI-assisted finder
+      <Sparkles className="mr-2 h-4 w-4"/>Khanyisa AI
      </Button>
     </form>
     {!compact&&campusMatches.length>0&&<div className="mt-3 flex flex-wrap gap-2" aria-label="Matching campus suggestions">{campusMatches.slice(0,8).map(c=><Button type="button" variant="outline" size="sm" key={c.value} onClick={()=>openCampus(c.value)}>{c.label}</Button>)}</div>}
