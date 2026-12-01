@@ -20,8 +20,8 @@ export default function LivingSearchDock({compact=false}:{compact?:boolean}){
  };
  const ai=()=>{
   const params=new URLSearchParams();
-  if(query.trim())params.set("query",query.trim().slice(0,100));
-  navigate("/directory/residences"+(params.toString()?"?"+params.toString():""));
+  if(query.trim())params.set("ask",query.trim().slice(0,250));
+  navigate("/findmyres"+(params.toString()?"?"+params.toString():"")+"#khanyisa-chat");
  };
  return <section aria-label="Find accommodation fast" className="relative z-10 bg-[#f8fafc] py-5 sm:py-7">
   <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
