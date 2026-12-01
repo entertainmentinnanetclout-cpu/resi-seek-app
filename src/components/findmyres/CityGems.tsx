@@ -10,7 +10,7 @@ export default function CityGems({residences,headline="City Gems",subtitle="Expl
   const byCity=new Map<string,{city:string;photo:string|null}>();
   for(const r of residences){
    if(r.is_visible!==true||isMockResidence(r))continue;
-   const city=String(r.canonical_city||r.city||"").trim();
+   const city=String(r.city||r.canonical_city||"").trim();
    if(!city||city.length>80||/[@\n\r]|https?:\/\//i.test(city))continue;
    const key=city.toLocaleLowerCase("en-ZA");
    const photo=isPromotedResidence(r)?spotlightPhoto(r):null;
