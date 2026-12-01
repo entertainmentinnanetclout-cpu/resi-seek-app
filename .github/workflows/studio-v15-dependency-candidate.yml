@@ -1,0 +1,28 @@
+name: Studio V1.5 security candidate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/studio-v15-dependency-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.head_ref == 'reskonnect-studio-cover-layout-v15-20261201'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate targeted patched lockfile
+        run: |
+          cp package-lock.json /tmp/original-lock.json
+          node --input-type=module -e 'import fs from "node:fs";const p=JSON.parse(fs.readFileSync("package.json","utf8"));p.dependencies["react-router-dom"]="7.18.5";p.overrides["cross-spawn"]="7.1.0";fs.writeFileSync("package.json",JSON.stringify(p,null,2));'
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("/tmp/original-lock.json","utf8")),b=JSON.parse(fs.readFileSync("package-lock.json","utf8"));const changes=Object.fromEntries([...new Set([...Object.keys(a.packages),...Object.keys(b.packages)])].filter(k=>JSON.stringify(a.packages[k])!==JSON.stringify(b.packages[k])).map(k=>[k,b.packages[k]??null]));console.log("LOCK_PATCH_START"+JSON.stringify(changes)+"LOCK_PATCH_END");'
+      - run: npm ci --no-fund
+      - run: npm audit --audit-level=low
+      - run: npx tsc --noEmit
+      - run: node scripts/residence-pack-studio.test.mjs
+      - run: npm run build
