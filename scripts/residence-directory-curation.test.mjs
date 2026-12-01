@@ -165,3 +165,24 @@ test("visual settings have bounded prompts, tool toggles and stable required cop
  assert.equal(cfg.travel,false);assert.equal(cfg.map,false);assert.equal(cfg.copy,false);
  assert.ok(cfg.placeholder);
 });
+
+test("chat scroll stays within the conversation and provider credit is visible only once",()=>{
+ assert.match(directory,/ref=\{transcriptRef\} onScroll=\{onTranscriptScroll\}/);
+ assert.match(directory,/overflow-y-auto overscroll-y-contain/);
+ assert.match(directory,/scrollHeight-el.scrollTop-el.clientHeight<=96/);
+ assert.match(directory,/followRef.current=near/);
+ assert.match(directory,/if\(followRef.current\)el.scrollTop=el.scrollHeight/);
+ assert.match(directory,/data-khanyisa-reply=\{turn.id\}/);
+ assert.match(directory,/pendingReply.current===last.id&&last.status!=="thinking"/);
+ assert.match(directory,/ResizeObserver/);
+ assert.match(directory,/observer.disconnect\(\)/);
+ assert.match(directory,/aria-label="Jump to latest response"/);
+ assert.match(directory,/prefers-reduced-motion: reduce/);
+ assert.doesNotMatch(directory,/scrollIntoView\(/);
+ assert.ok(directory.indexOf("Route data attribution")>directory.indexOf("turns:[]).map"));
+ assert.equal((directory.match(/Powered by/g)||[]).length,1);
+ assert.match(directory,/https:\/\/www.geoapify.com\//);
+ assert.match(directory,/https:\/\/www.openstreetmap.org\/copyright/);
+ assert.match(directory,/Travel times may vary. Speed-based estimates cannot confirm time limits/);
+ assert.ok(directory.indexOf('aria-label="Jump to latest response"')<directory.indexOf("<form onSubmit"));
+});
