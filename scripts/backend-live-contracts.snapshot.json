@@ -375,6 +375,7 @@
     "rk_brain_intent_catalog",
     "rk_brain_interactions",
     "rk_brain_memory",
+    "rk_campus_route_evidence",
     "rk_case_collaboration",
     "rk_case_operation_audit",
     "rk_case_tasks",
@@ -385,6 +386,8 @@
     "rk_golden_service_feedback",
     "rk_golden_service_rule_audit",
     "rk_golden_service_rules",
+    "rk_khanyisa_geocode_jobs",
+    "rk_khanyisa_route_jobs",
     "rk_native_device_tokens",
     "rk_notification_push_dispatches",
     "rk_partner_account_audit",
@@ -392,6 +395,7 @@
     "rk_partner_profiles",
     "rk_partner_scopes",
     "rk_partner_staff_roles",
+    "rk_residence_campus_distances",
     "rk_residence_portal_application_cards",
     "rk_residence_portal_lead_cards",
     "rk_roommate_public_cards",
@@ -2571,6 +2575,65 @@
       ],
       "name": "virtual_tour_scene_quality_upsert",
       "authenticated": true
+    },
+    {
+      "name": "rk_khanyisa_campus_candidates",
+      "args": [
+        "p_terms",
+        "p_max_price",
+        "p_min_price",
+        "p_funding",
+        "p_room",
+        "p_amenities",
+        "p_campus",
+        "p_priority",
+        "p_mode",
+        "p_max_km",
+        "p_max_minutes"
+      ],
+      "anon": true,
+      "authenticated": true
+    },
+    {
+      "name": "rk_khanyisa_ranked_search",
+      "args": [
+        "p_terms",
+        "p_max_price",
+        "p_min_price",
+        "p_funding",
+        "p_room",
+        "p_amenities",
+        "p_campus",
+        "p_priority",
+        "p_mode",
+        "p_max_km",
+        "p_max_minutes"
+      ],
+      "anon": false,
+      "authenticated": true
+    },
+    {
+      "name": "rk_khanyisa_search",
+      "args": [
+        "p_terms",
+        "p_max_price",
+        "p_min_price",
+        "p_funding",
+        "p_room",
+        "p_amenities",
+        "p_limit"
+      ],
+      "anon": true,
+      "authenticated": true
+    },
+    {
+      "name": "rk_khanyisa_travel",
+      "args": [
+        "p_campus",
+        "p_ids"
+      ],
+      "anon": false,
+      "authenticated": true
     }
   ],
   "storage_buckets": [
@@ -2997,6 +3060,12 @@
     {
       "slug": "yoco-webhook",
       "version": 12,
+      "verify_jwt": false,
+      "status": "ACTIVE"
+    },
+    {
+      "slug": "khanyisa-travel-worker",
+      "version": 1,
       "verify_jwt": false,
       "status": "ACTIVE"
     }
@@ -6141,6 +6210,97 @@
       "service_role": true,
       "authenticated": true,
       "anon": false
+    },
+    {
+      "name": "rk_khanyisa_campus_candidates",
+      "args": [
+        "p_terms",
+        "p_max_price",
+        "p_min_price",
+        "p_funding",
+        "p_room",
+        "p_amenities",
+        "p_campus",
+        "p_priority",
+        "p_mode",
+        "p_max_km",
+        "p_max_minutes"
+      ],
+      "anon": true,
+      "authenticated": true,
+      "service_role": true
+    },
+    {
+      "name": "rk_khanyisa_ranked_search",
+      "args": [
+        "p_terms",
+        "p_max_price",
+        "p_min_price",
+        "p_funding",
+        "p_room",
+        "p_amenities",
+        "p_campus",
+        "p_priority",
+        "p_mode",
+        "p_max_km",
+        "p_max_minutes"
+      ],
+      "anon": false,
+      "authenticated": true,
+      "service_role": true
+    },
+    {
+      "name": "rk_khanyisa_search",
+      "args": [
+        "p_terms",
+        "p_max_price",
+        "p_min_price",
+        "p_funding",
+        "p_room",
+        "p_amenities",
+        "p_limit"
+      ],
+      "anon": true,
+      "authenticated": true,
+      "service_role": true
+    },
+    {
+      "name": "rk_khanyisa_travel",
+      "args": [
+        "p_campus",
+        "p_ids"
+      ],
+      "anon": false,
+      "authenticated": true,
+      "service_role": true
+    },
+    {
+      "name": "rk_khanyisa_claim_geocode",
+      "args": [],
+      "anon": false,
+      "authenticated": false,
+      "service_role": true
+    },
+    {
+      "name": "rk_khanyisa_claim_route",
+      "args": [],
+      "anon": false,
+      "authenticated": false,
+      "service_role": true
+    },
+    {
+      "name": "rk_khanyisa_seed_travel_jobs",
+      "args": [],
+      "anon": false,
+      "authenticated": false,
+      "service_role": true
+    },
+    {
+      "name": "rk_refresh_campus_distances",
+      "args": [],
+      "anon": false,
+      "authenticated": false,
+      "service_role": true
     }
   ],
   "verified_schema_additions_2026_11_20": [
@@ -6156,5 +6316,8 @@
     "rk_limit_student_applications",
     "rk_limit_student_reservations",
     "rk_dispatch_notification_insert"
-  ]
+  ],
+  "verified_schema_additions_2026_12_01": {
+    "note": "Verified live RPC argument names and role privileges; new route evidence and work queues are private. Edge worker deployed and authenticated audit succeeded. Existing snapshot retained."
+  }
 }
