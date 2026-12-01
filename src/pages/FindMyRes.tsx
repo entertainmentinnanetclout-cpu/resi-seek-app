@@ -37,6 +37,8 @@ import ResidenceDiscoveryCard from "@/components/findmyres/ResidenceDiscoveryCar
 import VisualPageBlock from "@/components/admin/VisualPageBlock";
 import {useVisualPageSections} from "@/hooks/useVisualPageSections";
 import {usePublicLivingSignals} from "@/hooks/usePublicLivingSignals";
+import CityGems from "@/components/findmyres/CityGems";
+import {khanyisaSettings} from "@/lib/khanyisaVisualSettings";
 import NearbySuggestedResidences from "@/components/findmyres/NearbySuggestedResidences";
 import {runRkLayoutTransition} from "@/lib/reskonnectMotion";
 import CompareDrawer from "@/components/CompareDrawer";
@@ -301,6 +303,7 @@ const FindMyRes = () => {
         </VisualPageBlock>
         <VisualPageBlock page="findmyres" sectionKey="nearby" slot={byKey["nearby"]} preview={isPreview}><NearbySuggestedResidences residences={realResidences}/></VisualPageBlock>
         <VisualPageBlock page="findmyres" sectionKey="sponsored" slot={byKey["sponsored"]} preview={isPreview}>{!hasActiveFilters&&!loading&&<SponsoredResidenceRail residences={realResidences} onApply={handleApply}/>}</VisualPageBlock>
+        <VisualPageBlock page="findmyres" sectionKey="city-gems" slot={byKey["city-gems"]} preview={isPreview}>{!hasActiveFilters&&!loading&&<CityGems residences={residences} headline={byKey["city-gems"]?.headline} subtitle={byKey["city-gems"]?.subtitle}/>}</VisualPageBlock>
         <VisualPageBlock page="findmyres" sectionKey="referral" slot={byKey["referral"]} preview={isPreview}><ReferralBanner /></VisualPageBlock>
         {residenceError && (
           <div className="mx-auto mt-4 flex max-w-7xl flex-col gap-3 px-4 sm:px-6 lg:px-8">
@@ -498,7 +501,7 @@ const FindMyRes = () => {
                 </>
               )}
 
-              <Suspense fallback={<div id="khanyisa-chat" className="mt-8 border-t py-8 text-sm text-slate-500" role="status">Loading Khanyisa AI…</div>}><KhanyisaChat initialQuery={searchParams.get("ask")||""}/></Suspense>
+              <VisualPageBlock page="findmyres" sectionKey="khanyisa" slot={byKey.khanyisa} preview={isPreview}><Suspense fallback={<div id="khanyisa-chat" className="mt-8 border-t py-8 text-sm text-slate-500" role="status">Loading Khanyisa AI…</div>}><KhanyisaChat initialQuery={searchParams.get("ask")||""} settings={khanyisaSettings(byKey)} catalogue={residences} signals={livingSignals}/></Suspense></VisualPageBlock>
             </div>
           </div>
         </div>
