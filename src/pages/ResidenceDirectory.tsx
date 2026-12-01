@@ -36,10 +36,10 @@ function travelIntent(raw:string,selected:string){
  const mins=normalized.match(/\b(?:within|under|below|up to|less than|max(?:imum)?)\s*(\d+)\s*(?:min(?:ute)?s?)\b/);
  let rest=raw.replace(/\b(?:within|under|below|up to|less than|max(?:imum)?)\s*\d+(?:\.\d+)?\s*(?:km|kilometres?|kilometers?|min(?:ute)?s?)\b/gi," ");
  if(campus){
-  for(const a of [...campus.slice(2)].sort((a,b)=>b.length-a.length))rest=rest.replace(new RegExp("\\b"+a.replace(/[.*+?^\${}()|[\]\\]/g,"\\const suggestions=").replace(/ /g,"[ -]+")+"\\b","gi")," ");
+  for(const a of [...campus.slice(2)].sort((a,b)=>b.length-a.length))rest=rest.replace(new RegExp("\\b"+a.replace(/ /g,"[ -]+")+"\\b","gi")," ");
   rest=rest.replace(/\b(tut|tnc|tsc|tshwane university of technology|tshwane north(?: tvet college)?|tshwane south(?: tvet college)?)\b/gi," ");
  }
- rest=rest.replace(/\b(?:walking|walk|driving|drive|cycling|bicycle|bike|minutes?|mins?|kilometres?|kilometers?)\b/gi," ");
+ rest=rest.replace(/\b(?:walking|walk|driving|drive|cycling|bicycle|bike|minutes?|mins?|kilometres?|kilometers?|closest|nearest|proximity)\b/gi," ");
  // A transport mode is not automatically a requirement for landlord-provided transport.
  if(/\b(?:by|via)\s+(?:shuttle|car|taxi|transport)\b/i.test(rest))rest=rest.replace(/\b(?:by|via)\s+(?:shuttle|car|taxi|transport)\b/gi," ");
  return {key,label:campus?.[1]||"",mode,maxKm:km?Number(km[1]):null,maxMinutes:mins?Number(mins[1]):null,rest};
@@ -89,14 +89,14 @@ export default function ResidenceDirectory(){
   if(!routeIntent.key&&!parsed.terms.length&&parsed.max===null&&parsed.min===null&&!parsed.funding&&!parsed.room&&!parsed.amenities.length){setLoading(false);return;}
   setLoading(true);
   try{
-   const {data,error}=await (supabase as any).rpc(signedIn?"rk_khanyisa_ranked_search":"rk_khanyisa_campus_candidates",{p_terms:parsed.terms,p_max_price:parsed.max,p_min_price:parsed.min,p_funding:parsed.funding,p_room:parsed.room,p_amenities:parsed.amenities,p_campus:routeIntent.key||null,p_priority:parsed.first||parsed.distance||parsed.amenities.includes("accessible")||routeIntent.maxKm!==null||routeIntent.maxMinutes!==null,p_mode:routeIntent.mode,p_max_km:routeIntent.key&&signedIn?routeIntent.maxKm:null,p_max_minutes:routeIntent.key&&signedIn?routeIntent.maxMinutes:null});
+   const {data,error}=await (supabase as any).rpc(signedIn?"rk_khanyisa_ranked_search":"rk_khanyisa_campus_candidates",{p_terms:parsed.terms,p_max_price:parsed.max,p_min_price:parsed.min,p_funding:parsed.funding,p_room:parsed.room,p_amenities:parsed.amenities,p_campus:routeIntent.key||null,p_priority:parsed.first||parsed.distance||/\b(closest|nearest|proximity)\b/i.test(clean)||parsed.amenities.includes("accessible")||routeIntent.maxKm!==null||routeIntent.maxMinutes!==null,p_mode:routeIntent.mode,p_max_km:routeIntent.key&&signedIn?routeIntent.maxKm:null,p_max_minutes:routeIntent.key&&signedIn?routeIntent.maxMinutes:null});
    if(request!==seq.current)return;
    if(error)throw error;
    setRows(Array.isArray(data)?data:[]);
   }catch{if(request===seq.current)setError("Search is temporarily unavailable. Please retry.");}
   finally{if(request===seq.current)setLoading(false);}
  }
- useEffect(()=>{const initial=params.get("query");if(initial){setQuery(initial.slice(0,250));void search(initial);}},[params]);
+ useEffect(()=>{const initial=params.get("query");if(initial){setQuery(initial.slice(0,250));void search(initial);}},[params,signedIn]);
  const submit=(e:FormEvent)=>{e.preventDefault();void search(query);};
  const noCriteria=intent&&!travel?.key&&!intent.terms.length&&intent.max===null&&intent.min===null&&!intent.funding&&!intent.room&&!intent.amenities.length;
  return <DashboardLayout>
