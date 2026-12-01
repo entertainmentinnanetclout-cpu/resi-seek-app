@@ -37,23 +37,23 @@ export default function KhanyisaChat({initialQuery="",embedded=true,settings=kha
  const jumpLatest=()=>{const el=transcriptRef.current;if(!el)return;pendingReply.current=null;followRef.current=true;setShowLatest(false);el.scrollTo({top:el.scrollHeight,behavior:motion()});};
  const onTranscriptScroll=()=>{const el=transcriptRef.current;if(!el)return;const near=nearBottom(el);followRef.current=near;setShowLatest(!near);};
  // Observe committed content, including late image loads and route updates, not request timing.
- useEffect(()=>{const el=transcriptRef.current,content=contentRef.current;if(!el||!content)return;const observer=new ResizeObserver(()=>{if(followRef.current&&pendingReply.current===null)el.scrollTop=el.scrollHeight;setShowLatest(!nearBottom(el));});observer.observe(content);observer.observe(el);return()=>observer.disconnect();},[]);
+ useEffect(()=>{const el=transcriptRef.current,content=contentRef.current;if(!el||!content||typeof ResizeObserver==="undefined")return;const observer=new ResizeObserver(()=>{if(followRef.current)el.scrollTop=el.scrollHeight;setShowLatest(!nearBottom(el));});observer.observe(content);observer.observe(el);return()=>observer.disconnect();},[]);
  useEffect(()=>{const el=transcriptRef.current;if(!el||!turns.length)return;const last=turns[turns.length-1];if(pendingReply.current===last.id&&last.status!=="thinking"){
   pendingReply.current=null;
   // Long result sets start at the assistant answer instead of skipping its first cards.
-  if(followRef.current){const reply=el.querySelector<HTMLElement>(`[data-khanyisa-reply="${last.id}"]`);if(reply){el.scrollTop+=reply.getBoundingClientRect().top-el.getBoundingClientRect().top-12;}}
+  if(followRef.current){const reply=el.querySelector<HTMLElement>(`[data-khanyisa-reply="${last.id}"]`);if(reply){el.scrollTop+=reply.getBoundingClientRect().top-el.getBoundingClientRect().top-12;}followRef.current=nearBottom(el);}
  }else if(followRef.current)el.scrollTop=el.scrollHeight;
  setShowLatest(!nearBottom(el));},[turns]);
  const lastIdentity=useRef(identity),previous=useRef<ChatCriteria|undefined>(undefined);
  const activeIdentity=useRef(identity);activeIdentity.current=identity;
- useEffect(()=>{if(lastIdentity.current!==identity){lastIdentity.current=identity;generation.current++;controller.current?.abort();active.current=false;setBusy(false);setTurns([]);followRef.current=true;pendingReply.current=null;setShowLatest(false);previous.current=undefined;setCampus("");}},[identity]);
+ useEffect(()=>{if(lastIdentity.current!==identity){lastIdentity.current=identity;generation.current++;controller.current?.abort();active.current=false;setBusy(false);setTurns([]);followRef.current=true;pendingReply.current=null;setShowLatest(false);previous.current=undefined;setCampus("");setDraft("");setCopied(null);}},[identity]);
  useEffect(()=>()=>{generation.current++;controller.current?.abort();active.current=false;},[]);
  useEffect(()=>{if(initialQuery)setDraft(initialQuery.slice(0,250));},[initialQuery]);
  useEffect(()=>{if(!toolsOpen)return;const dismiss=(e:PointerEvent)=>{if(!toolsRef.current?.contains(e.target as Node))setToolsOpen(false);};document.addEventListener("pointerdown",dismiss);return()=>document.removeEventListener("pointerdown",dismiss);},[toolsOpen]);
  const update=(id:number,fn:(t:Turn)=>Turn)=>setTurns(old=>old.map(t=>t.id===id?fn(t):t));
  const current=(g:number,who:string)=>generation.current===g&&activeIdentity.current===who;
  const stop=()=>{generation.current++;controller.current?.abort();active.current=false;setBusy(false);setTurns(old=>old.map(t=>({...t,status:t.status==="thinking"?"stopped":t.status,routeBusy:false})));};
- const reset=()=>{stop();followRef.current=true;pendingReply.current=null;setShowLatest(false);setTurns([]);setDraft("");setCampus("");previous.current=undefined;setToolsOpen(false);inputRef.current?.focus();};
+ const reset=()=>{stop();followRef.current=true;pendingReply.current=null;setShowLatest(false);setTurns([]);setDraft("");setCopied(null);setCampus("");previous.current=undefined;setToolsOpen(false);inputRef.current?.focus();};
  async function routes(turn:Turn,request:number,who:string,signal?:AbortSignal){
   if(!settings.travel||!signedIn||!turn.criteria.travel.key)return;
   const ids=turn.rows.filter(r=>!turn.compared.includes(r.id)).slice(0,8).map(r=>r.id);
@@ -113,7 +113,7 @@ export default function KhanyisaChat({initialQuery="",embedded=true,settings=kha
    </div>
    {!turns.length&&<div className="py-7 sm:py-9 text-center"><h3 className="text-2xl sm:text-3xl font-semibold tracking-tight">{settings.heading}</h3><p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-400">{settings.description}</p>{settings.prompts.length>0&&<p className="mt-4 text-xs font-medium text-slate-500 dark:text-slate-400">{settings.promptHeading}</p>}<div className="mt-2 flex flex-wrap justify-center gap-2">{settings.prompts.map(prompt=><button key={prompt} type="button" onClick={()=>void send(prompt)} className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">{prompt}</button>)}</div></div>}
    <div className="relative min-w-0">
-   <div ref={transcriptRef} onScroll={onTranscriptScroll} tabIndex={turns.length?0:undefined} role="log" aria-live="polite" aria-label="Accommodation conversation" className={turns.length?"max-h-[min(62dvh,680px)] min-h-[160px] overflow-y-auto overscroll-y-contain rounded-xl pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 sm:pr-3":""}><div ref={contentRef} className="space-y-7 py-3">
+   <div ref={transcriptRef} onScroll={onTranscriptScroll} tabIndex={turns.length?0:undefined} role="log" aria-live="polite" aria-label="Accommodation conversation" className={turns.length?"max-h-[min(55dvh,680px)] min-h-[120px] overflow-y-auto overscroll-y-contain sm:max-h-[min(62dvh,680px)] rounded-xl pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 sm:pr-3":""}><div ref={contentRef} className="space-y-7 py-3 pb-12">
     {(lastIdentity.current===identity?turns:[]).map(turn=>{
       const {intent,travel}=turn.criteria,mode=travel.mode,hard=travel.maxKm!==null||travel.maxMinutes!==null;
       const limit=(id:string)=>travelLimit(turn.routes[id],mode,travel.maxKm,travel.maxMinutes);
