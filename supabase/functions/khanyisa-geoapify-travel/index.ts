@@ -35,12 +35,19 @@ async function matrix(origins:{id:string,point:Point}[],dest:Point,mode:Mode){
  const url=new URL("https://api.geoapify.com/v1/routematrix");url.searchParams.set("apiKey",apiKey);
  const resp=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode,sources:origins.map(o=>({location:[o.point.lng,o.point.lat]})),targets:[{location:[dest.lng,dest.lat]}]}),signal:AbortSignal.timeout(11000),redirect:"error"});
  if(!resp.ok)throw Error(providerError(resp.status));
- const body=await resp.json();const grid=body.source_to_target;
+ const body=await resp.json();const grid=body.sources_to_targets;
  if(!Array.isArray(grid))throw Error("invalid_matrix_response");
  const result=new Map<string,number>();
+ const snapOk=(p:Point,matched:any)=>{
+  if(!Array.isArray(matched)||matched.length!==2||!valid(matched[1],matched[0]))return false;
+  const rad=Math.PI/180,dlat=(p.lat-matched[1])*rad,dlng=(p.lng-matched[0])*rad;
+  const h=Math.sin(dlat/2)**2+Math.cos(p.lat*rad)*Math.cos(matched[1]*rad)*Math.sin(dlng/2)**2;
+  return 6371000*2*Math.asin(Math.sqrt(Math.min(1,h)))<=100;
+ };
+ if(!snapOk(dest,body.targets?.[0]?.location))return result;
  for(let i=0;i<grid.length;i++){
   const cell=grid[i]?.[0];const idx=cell?.source_index??i;
-  if(Number.isInteger(idx)&&origins[idx]&&(cell?.target_index??0)===0&&typeof cell.distance==="number"&&Number.isFinite(cell.distance)&&cell.distance>0&&typeof cell.time==="number"&&Number.isFinite(cell.time)&&cell.time>0)result.set(origins[idx].id,cell.distance);
+  if(cell&&Number.isInteger(idx)&&origins[idx]&&snapOk(origins[idx].point,body.sources?.[idx]?.location)&&(cell?.target_index??0)===0&&typeof cell.distance==="number"&&Number.isFinite(cell.distance)&&cell.distance>0&&typeof cell.time==="number"&&Number.isFinite(cell.time)&&cell.time>0)result.set(origins[idx].id,cell.distance);
  }
  return result;
 }
