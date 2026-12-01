@@ -17,6 +17,9 @@ const detail=read("src/pages/ResidenceDetail.tsx");
 const legacyDirectory=read("src/pages/ResidenceDirectory.tsx");
 const directory=read("src/components/findmyres/KhanyisaChat.tsx");
 const chatSearch=read("src/lib/khanyisaChatSearch.ts");
+const settings=read("src/lib/khanyisaVisualSettings.ts");
+const discoveryCard=read("src/components/findmyres/ResidenceDiscoveryCard.tsx");
+const cityGems=read("src/components/findmyres/CityGems.tsx");
 const app=read("src/App.tsx");
 const sitemap=read("api/sitemap.js");
 const prerender=read("scripts/prerender-seo.mjs");
@@ -45,7 +48,7 @@ test("all published properties remain name-searchable, direct-link accessible an
  assert.match(directory,/bike_m/);
  assert.match(directory,/Powered by/);
  assert.match(directory,/rk_khanyisa_campus_candidates/);
- assert.match(directory,/Campus for travel estimates/);
+ assert.match(settings,/Campus for travel estimates/);assert.match(directory,/settings.travelLabel/);
  assert.match(directory,/if\(!clean\|\|active.current\)return/);
  assert.match(hook,/loadPublishedCatalogue\(controller\.signal\)/);
  assert.match(hook,/Authorization:\x27Bearer \x27\+EXTERNAL_SUPABASE_ANON_KEY/);
@@ -53,7 +56,7 @@ test("all published properties remain name-searchable, direct-link accessible an
  assert.match(detail,/noIndex=\{residence\.is_visible === false\}/);
  assert.match(directory,/KHANYRA AI 1\.0/);
  assert.match(hook,/url\.searchParams\.set\(\x27is_visible\x27,\x27eq.true\x27\)/);
- assert.match(directory,/encodeURIComponent\(r\.slug\|\|r\.id\)/);
+ assert.match(discoveryCard,/encodeURIComponent\(slug\)/);assert.match(directory,/<ResidenceDiscoveryCard residence=\{card\}/);
  assert.match(app,/path="\/directory\/residences"/);
  assert.match(sitemap,/"\/directory\/residences"/);
  assert.match(sitemap,/reskonnect_public_catalog_v\?select=slug,updated_at&is_visible=eq\.true/);
@@ -134,5 +137,31 @@ test("inline chat uses the protected catalogue, scoped follow-up criteria and re
  assert.match(directory,/activeIdentity.current===who/);
  assert.match(directory,/bg-white[^"]*text-slate-900/);
  assert.match(directory,/aria-label="Send message"/);
- assert.match(directory,/Map & 3D explorer/);
+ assert.match(settings,/Map & 3D explorer/);assert.match(directory,/settings.mapLabel/);
+});
+
+test("existing discovery placements, original cards and private location safeguards survive the chat redesign",()=>{
+ for(const component of ["PremiumResidenceShowcase","MonthlyTopThree","NearbySuggestedResidences","SponsoredResidenceRail","CityGems"])assert.ok(finder.indexOf("<"+component)>0&&finder.indexOf("<"+component)<finder.indexOf("<KhanyisaChat"),component);
+ assert.match(cityGems,/r.is_visible!==true/);assert.match(cityGems,/isPromotedResidence\(r\)\?spotlightPhoto/);
+ assert.match(cityGems,/encodeURIComponent\(c.city\)/);
+ const projection=directory.match(/const card=\{[^\n]+\}/)?.[0];
+ assert.ok(projection);assert.doesNotMatch(projection,/\.\.\.|latitude|longitude|address|phone|email|contact|google_maps_url/);
+ assert.match(directory,/price_verified===true/);assert.match(directory,/accreditedIds\.has\(r.id\)/);
+ assert.match(directory,/if\(!settings.travel\|\|!signedIn/);
+ assert.match(directory,/settings.travel&&signedIn&&travel.key/);
+});
+test("visual settings have bounded prompts, tool toggles and stable required copy",async()=>{
+ const ts=(await import("typescript")).default;
+ const js=ts.transpileModule(settings,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+ const {KHANYISA_DEFAULTS,withKhanyisaSlots,khanyisaSettings}=await import("data:text/javascript;base64,"+Buffer.from(js).toString("base64"));
+ assert.equal(KHANYISA_DEFAULTS.length,8);
+ assert.equal(withKhanyisaSlots([],"landing").length,0);
+ assert.equal(withKhanyisaSlots(KHANYISA_DEFAULTS,"findmyres").length,8);
+ const slots=Object.fromEntries(KHANYISA_DEFAULTS.map(s=>[s.section_key,{...s}]));
+ slots["khanyisa-prompts"].subtitle=Array(10).fill("a".repeat(200)).join("\n");
+ slots["khanyisa-travel"].visible=false;slots["khanyisa-map"].visible=false;slots["khanyisa-actions"].visible=false;
+ const cfg=khanyisaSettings(slots);
+ assert.equal(cfg.prompts.length,6);assert.ok(cfg.prompts.every(p=>p.length<=100));
+ assert.equal(cfg.travel,false);assert.equal(cfg.map,false);assert.equal(cfg.copy,false);
+ assert.ok(cfg.placeholder);
 });
