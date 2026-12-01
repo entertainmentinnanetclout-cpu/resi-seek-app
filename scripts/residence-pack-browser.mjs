@@ -13,7 +13,7 @@ const browser=await chromium.launch({headless:true});
 try{
  const page=await browser.newPage({viewport:{width:390,height:844}});
  const results=await page.evaluate(async({moduleUrl,logoUrl,fonts,printUrl})=>{
-  const {renderPoster,renderShowcase,renderPrintSvg,renderSocialSafe,photoQuality,SOCIAL_SAFE,FORMATS,exportPng,loadPackImage,loadPackFonts}=await import(moduleUrl);
+  const {renderPoster,renderShowcase,coverRect,renderPrintSvg,renderSocialSafe,photoQuality,SOCIAL_SAFE,FORMATS,exportPng,loadPackImage,loadPackFonts}=await import(moduleUrl);
   await loadPackFonts(async name=>fonts[name]);
   const {png300Dpi,a4Pdf,a4VectorTextPdf}=await import(printUrl);
   const logo=await loadPackImage(logoUrl);
@@ -66,7 +66,13 @@ try{
    const xml=new DOMParser().parseFromString(svg,"image/svg+xml");
    if(xml.querySelector("parsererror")||xml.documentElement.getAttribute("width")!=="210mm"||xml.documentElement.getAttribute("height")!=="297mm"||xml.querySelectorAll("text").length<15||!svg.includes("data:font/ttf;base64,")||!svg.includes("data:image/png;base64,"))throw Error("Invalid scalable text print artwork");
    if(![...xml.querySelectorAll("text")].some(t=>t.textContent.includes("063 732 3192")))throw Error("Missing print contact");
-   for(const key of ["original","instagram","tiktok"]){marks=[];const c=renderShowcase(data,photos[0],key);inspect(c,fixture.name+" showcase "+key);c.width=1;c.height=1;}
+   for(const key of ["original",...Object.keys(FORMATS)])for(const photo of [photos[0],photos[3]])for(const crop of [{x:.5,y:.5,zoom:1},{x:0,y:1,zoom:2.5}]){
+    marks=[];const c=renderShowcase({...data,crops:new Map([[photo,crop]])},photo,key);inspect(c,fixture.name+" showcase "+key);
+    const ctx=c.getContext("2d"),expected=photo===photos[0]?[160,181,189]:[209,193,178];
+    // Sample immediately below header, above footer, and at the outer photo edges.
+    for(const [x,y] of [[.05,.01],[.05,.16],[.05,.5],[.95,.5],[.05,.86],[.95,.86]]){const pixel=ctx.getImageData(Math.floor(c.width*x),Math.floor(c.height*y),1,1).data;if(expected.some((v,i)=>Math.abs(v-pixel[i])>2)||pixel[3]!==255)throw Error("Exposed background in "+key+" at "+x+","+y);}
+    c.width=1;c.height=1;
+   }
   }
   CanvasRenderingContext2D.prototype.fillText=original;
   return out;
