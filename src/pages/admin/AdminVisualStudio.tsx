@@ -20,6 +20,7 @@ import {supabase} from "@/integrations/supabase/client";
 import type {VisualPageKey,VisualPageSection,VisualSectionDraft} from "@/hooks/useVisualPageSections";
 import {runRkLayoutTransition,indicateRkBoundary} from "@/lib/reskonnectMotion";
 import {RkMorphIcon} from "@/components/ui/RkMorphIcon";
+import {KHANYISA_DEFAULTS,withKhanyisaSlots} from "@/lib/khanyisaVisualSettings";
 
 type Revision={id:string;revision:number;state:string;created_at:string;published_at:string|null;note:string|null;snapshot:VisualSectionDraft[]};
 const mapSnapshot=(sections:VisualPageSection[]):VisualSectionDraft[]=>sections.map(s=>({
@@ -56,6 +57,7 @@ export default function AdminVisualStudio(){
  const [undo,setUndo]=useState<VisualSectionDraft[][]>([]);
  const [redo,setRedo]=useState<VisualSectionDraft[][]>([]);
  const [loading,setLoading]=useState(true);
+ const [registryPending,setRegistryPending]=useState(false);
  const [saving,setSaving]=useState(false);
  const [publishedSuccess,setPublishedSuccess]=useState(false);
  const [note,setNote]=useState("");
@@ -97,9 +99,11 @@ export default function AdminVisualStudio(){
    (supabase as any).from("rk_visual_page_revisions").select("*").eq("page_key",page).order("revision",{ascending:false}).limit(20),
   ]);
   if(published.error||!Array.isArray(published.data)||!published.data.length){
-   setEditorError(published.error?.message||"The page registry is not deployed yet.");setSource([]);setDraft([]);
+   setEditorError(published.error?.message||"The page registry is not deployed yet.");setRegistryPending(false);setSource([]);setDraft([]);
   }else{
-   const rows=published.data as VisualPageSection[];
+   const persisted=published.data as VisualPageSection[];
+   const rows=withKhanyisaSlots(persisted,page);
+   setRegistryPending(page==="findmyres"&&rows.length!==persisted.length);
    setSource(rows);setDraft(mapSnapshot(rows));setSelected(rows[0].section_key);
    setUndo([]);setRedo([]);setRestoring(false);
   }
@@ -183,6 +187,7 @@ export default function AdminVisualStudio(){
  const stepRedo=()=>{if(!redo.length)return;setUndo(u=>[...u,clone(draft)]);setDraft(clone(redo[redo.length-1]));setRedo(r=>r.slice(0,-1));};
  const save=async(publish:boolean)=>{
   if(!draft.length||saving)return;
+  if(registryPending){toast.info("Preview-only configuration. Install the approved page registry before saving to the live site.");return;}
   if(publish&&!window.confirm("Publish these page changes to the live ResKonnect website?"))return;
   setSaving(true);
   const {data,error}=await (supabase as any).rpc("rk_visual_save_page",{
@@ -204,7 +209,11 @@ export default function AdminVisualStudio(){
  const restore=(revision:Revision)=>{
   if(!Array.isArray(revision.snapshot)||!window.confirm("Load revision "+revision.revision+" into the editor? Nothing is published until you select Publish live."))return;
   setUndo(items=>[...items,clone(draft)]);setRedo([]);
-  setDraft(clone(revision.snapshot));setRestoring(revision.state==="published");setSavedDraftSignature(JSON.stringify(normalized(revision.snapshot)));setSelected(revision.snapshot[0]?.section_key||selected);
+  const registered=new Set(source.map(row=>row.section_key));
+  const snapshot=revision.snapshot.filter(row=>registered.has(row.section_key));
+  const present=new Set(snapshot.map(row=>row.section_key));
+  const complete=[...snapshot,...mapSnapshot(source.filter(row=>!present.has(row.section_key)))];
+  setDraft(clone(complete));setRestoring(revision.state==="published");setSavedDraftSignature(JSON.stringify(normalized(complete)));setSelected(revision.snapshot[0]?.section_key||selected);
   toast.info("Version loaded for preview. Review before publishing.");
  };
  const currentPreviewWidth=viewport==="mobile"?"390px":viewport==="tablet"?"820px":"100%";
@@ -234,6 +243,7 @@ export default function AdminVisualStudio(){
      <TabsTrigger value="media"><Image className="mr-1.5 h-4 w-4"/>Media & cards</TabsTrigger>
     </TabsList>
     <TabsContent value="pages" className="mt-5 space-y-4">
+     {page==="findmyres"&&<div className="rounded-xl border bg-card p-4"><p className="text-sm font-bold">Khanyisa AI & City Gems controls</p><p className="mt-1 text-xs text-muted-foreground">Select a setting to edit the assistant greeting, prompt chips, composer, tools, loading and no-match copy. Changes use the visual canvas; protected data access, route quotas and verification rules cannot be edited here.</p>{registryPending&&<p role="status" className="mt-2 text-xs font-medium text-amber-700">Preview only: the new registry is staged, not installed. Draft and publish are locked until approved installation.</p>}<div className="mt-3 flex flex-wrap gap-2">{KHANYISA_DEFAULTS.map(slot=><Button key={slot.section_key} size="sm" variant={selected===slot.section_key?"default":"outline"} onClick={()=>setSelected(slot.section_key)}>{slot.title.replace("Khanyisa · ","")}</Button>)}</div></div>}
      <div className="rk-neo-panel flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-2"><Label htmlFor="rk-editor-page">Editing</Label>
        <select id="rk-editor-page" value={page} onChange={e=>switchPage(e.target.value as VisualPageKey)}
@@ -248,8 +258,8 @@ export default function AdminVisualStudio(){
        <Button size="sm" variant="outline" disabled={!undo.length} onClick={stepUndo} aria-label="Undo"><Undo2 className="h-4 w-4"/></Button>
        <Button size="sm" variant="outline" disabled={!redo.length} onClick={stepRedo} aria-label="Redo"><Redo2 className="h-4 w-4"/></Button>
        <Button size="sm" variant="outline" onClick={discard} disabled={loading||saving}><RefreshCw className="mr-1.5 h-4 w-4"/>Discard / refresh</Button>
-       <Button size="sm" variant="outline" disabled={saving||loading||!draft.length||!unsavedLocal} onClick={()=>void save(false)}><Save className="mr-1.5 h-4 w-4"/>Save draft</Button>
-       <Button size="sm" disabled={saving||loading||!draft.length||!dirty} className={"rk-clay-action "+(publishedSuccess?"rk-success-pulse":"")} onClick={()=>void save(true)}>
+       <Button size="sm" variant="outline" disabled={registryPending||saving||loading||!draft.length||!unsavedLocal} onClick={()=>void save(false)}><Save className="mr-1.5 h-4 w-4"/>Save draft</Button>
+       <Button size="sm" disabled={registryPending||saving||loading||!draft.length||!dirty} className={"rk-clay-action "+(publishedSuccess?"rk-success-pulse":"")} onClick={()=>void save(true)}>
         <RkMorphIcon idle={Save} active={CheckCircle2} isActive={publishedSuccess}/>{saving?"Saving…":publishedSuccess?"Published":"Publish live"}
        </Button>
        <span role="status" aria-live="polite" className="sr-only">{publishedSuccess?"Page published successfully":""}</span>
