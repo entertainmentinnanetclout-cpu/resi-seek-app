@@ -28,18 +28,32 @@ export default function KhanyisaChat({initialQuery="",embedded=true,settings=kha
  const [toolsOpen,setToolsOpen]=useState(false);
  const [copied,setCopied]=useState<number|null>(null);
  const generation=useRef(0),nextId=useRef(0),active=useRef(false),controller=useRef<AbortController|null>(null);
- const toolsRef=useRef<HTMLDivElement>(null),endRef=useRef<HTMLDivElement>(null),inputRef=useRef<HTMLTextAreaElement>(null);
+ const toolsRef=useRef<HTMLDivElement>(null),inputRef=useRef<HTMLTextAreaElement>(null);
+ const transcriptRef=useRef<HTMLDivElement>(null),contentRef=useRef<HTMLDivElement>(null);
+ const followRef=useRef(true),pendingReply=useRef<number|null>(null);
+ const [showLatest,setShowLatest]=useState(false);
+ const motion=():ScrollBehavior=>window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";
+ const nearBottom=(el:HTMLDivElement)=>el.scrollHeight-el.scrollTop-el.clientHeight<=96;
+ const jumpLatest=()=>{const el=transcriptRef.current;if(!el)return;pendingReply.current=null;followRef.current=true;setShowLatest(false);el.scrollTo({top:el.scrollHeight,behavior:motion()});};
+ const onTranscriptScroll=()=>{const el=transcriptRef.current;if(!el)return;const near=nearBottom(el);followRef.current=near;setShowLatest(!near);};
+ // Observe committed content, including late image loads and route updates, not request timing.
+ useEffect(()=>{const el=transcriptRef.current,content=contentRef.current;if(!el||!content)return;const observer=new ResizeObserver(()=>{if(followRef.current&&pendingReply.current===null)el.scrollTop=el.scrollHeight;setShowLatest(!nearBottom(el));});observer.observe(content);observer.observe(el);return()=>observer.disconnect();},[]);
+ useEffect(()=>{const el=transcriptRef.current;if(!el||!turns.length)return;const last=turns[turns.length-1];if(pendingReply.current===last.id&&last.status!=="thinking"){
+  pendingReply.current=null;
+  // Long result sets start at the assistant answer instead of skipping its first cards.
+  if(followRef.current){const reply=el.querySelector<HTMLElement>(`[data-khanyisa-reply="${last.id}"]`);if(reply){el.scrollTop+=reply.getBoundingClientRect().top-el.getBoundingClientRect().top-12;}}
+ }else if(followRef.current)el.scrollTop=el.scrollHeight;
+ setShowLatest(!nearBottom(el));},[turns]);
  const lastIdentity=useRef(identity),previous=useRef<ChatCriteria|undefined>(undefined);
  const activeIdentity=useRef(identity);activeIdentity.current=identity;
- useEffect(()=>{if(lastIdentity.current!==identity){lastIdentity.current=identity;generation.current++;controller.current?.abort();active.current=false;setBusy(false);setTurns([]);previous.current=undefined;setCampus("");}},[identity]);
+ useEffect(()=>{if(lastIdentity.current!==identity){lastIdentity.current=identity;generation.current++;controller.current?.abort();active.current=false;setBusy(false);setTurns([]);followRef.current=true;pendingReply.current=null;setShowLatest(false);previous.current=undefined;setCampus("");}},[identity]);
  useEffect(()=>()=>{generation.current++;controller.current?.abort();active.current=false;},[]);
  useEffect(()=>{if(initialQuery)setDraft(initialQuery.slice(0,250));},[initialQuery]);
  useEffect(()=>{if(!toolsOpen)return;const dismiss=(e:PointerEvent)=>{if(!toolsRef.current?.contains(e.target as Node))setToolsOpen(false);};document.addEventListener("pointerdown",dismiss);return()=>document.removeEventListener("pointerdown",dismiss);},[toolsOpen]);
  const update=(id:number,fn:(t:Turn)=>Turn)=>setTurns(old=>old.map(t=>t.id===id?fn(t):t));
  const current=(g:number,who:string)=>generation.current===g&&activeIdentity.current===who;
  const stop=()=>{generation.current++;controller.current?.abort();active.current=false;setBusy(false);setTurns(old=>old.map(t=>({...t,status:t.status==="thinking"?"stopped":t.status,routeBusy:false})));};
- const reset=()=>{stop();setTurns([]);setDraft("");setCampus("");previous.current=undefined;setToolsOpen(false);inputRef.current?.focus();};
- const scroll=()=>requestAnimationFrame(()=>endRef.current?.scrollIntoView({behavior:"smooth",block:"nearest"}));
+ const reset=()=>{stop();followRef.current=true;pendingReply.current=null;setShowLatest(false);setTurns([]);setDraft("");setCampus("");previous.current=undefined;setToolsOpen(false);inputRef.current?.focus();};
  async function routes(turn:Turn,request:number,who:string,signal?:AbortSignal){
   if(!settings.travel||!signedIn||!turn.criteria.travel.key)return;
   const ids=turn.rows.filter(r=>!turn.compared.includes(r.id)).slice(0,8).map(r=>r.id);
@@ -61,13 +75,13 @@ export default function KhanyisaChat({initialQuery="",embedded=true,settings=kha
   const clean=value.trim().slice(0,250);if(!clean||active.current)return;
   if(/^(?:show me more|more results|more options|more|next)(?:[.!?])?$/i.test(clean)&&turns.length){
    const last=[...turns].reverse().find(t=>t.status==="ready");
-   if(last&&last.visible<last.rows.length){update(last.id,t=>({...t,visible:t.visible+PAGE}));setDraft("");scroll();return;}
+   if(last&&last.visible<last.rows.length){update(last.id,t=>({...t,visible:t.visible+PAGE}));setDraft("");return;}
   }
   active.current=true;setBusy(true);setDraft("");setToolsOpen(false);
   const request=++generation.current,who=identity,id=++nextId.current,abort=new AbortController();controller.current=abort;
   const criteria=chatCriteria(clean,campus,previous.current);
   const turn:Turn={id,prompt:clean,criteria,rows:[],status:"thinking",visible:PAGE,routes:{},compared:[],routeBusy:false,routeNote:""};
-  setTurns(old=>[...old.slice(-9),turn]);scroll();
+  followRef.current=true;pendingReply.current=id;setTurns(old=>[...old.slice(-9),turn]);
   if(criteria.travel.key)setCampus(criteria.travel.key);
   try{
    if(!hasCriteria(criteria)){update(id,t=>({...t,status:"clarify"}));return;}
@@ -79,7 +93,7 @@ export default function KhanyisaChat({initialQuery="",embedded=true,settings=kha
    update(id,t=>({...t,rows,status:"ready"}));
    if(settings.travel&&rows.length&&signedIn&&criteria.travel.key&&criteria.priority)await routes({...turn,rows},request,who,abort.signal);
   }catch{if(current(request,who))update(id,t=>({...t,status:"error"}));}
-  finally{if(current(request,who)){active.current=false;setBusy(false);scroll();}}
+  finally{if(current(request,who)){active.current=false;setBusy(false);}}
  }
  async function compare(turn:Turn){
   if(active.current||!signedIn||!settings.travel)return;
@@ -98,7 +112,8 @@ export default function KhanyisaChat({initialQuery="",embedded=true,settings=kha
     {turns.length>0&&<button type="button" onClick={reset} className="flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 px-3 py-2 text-xs font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"><RotateCcw className="h-3.5 w-3.5"/>New chat</button>}
    </div>
    {!turns.length&&<div className="py-7 sm:py-9 text-center"><h3 className="text-2xl sm:text-3xl font-semibold tracking-tight">{settings.heading}</h3><p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-400">{settings.description}</p>{settings.prompts.length>0&&<p className="mt-4 text-xs font-medium text-slate-500 dark:text-slate-400">{settings.promptHeading}</p>}<div className="mt-2 flex flex-wrap justify-center gap-2">{settings.prompts.map(prompt=><button key={prompt} type="button" onClick={()=>void send(prompt)} className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800">{prompt}</button>)}</div></div>}
-   <div role="log" aria-live="polite" aria-label="Accommodation conversation" className="space-y-7 py-3">
+   <div className="relative min-w-0">
+   <div ref={transcriptRef} onScroll={onTranscriptScroll} tabIndex={turns.length?0:undefined} role="log" aria-live="polite" aria-label="Accommodation conversation" className={turns.length?"max-h-[min(62dvh,680px)] min-h-[160px] overflow-y-auto overscroll-y-contain rounded-xl pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 sm:pr-3":""}><div ref={contentRef} className="space-y-7 py-3">
     {(lastIdentity.current===identity?turns:[]).map(turn=>{
       const {intent,travel}=turn.criteria,mode=travel.mode,hard=travel.maxKm!==null||travel.maxMinutes!==null;
       const limit=(id:string)=>travelLimit(turn.routes[id],mode,travel.maxKm,travel.maxMinutes);
@@ -107,7 +122,7 @@ export default function KhanyisaChat({initialQuery="",embedded=true,settings=kha
       const matching=ranked.filter(r=>limit(r.id)==="match").length;
       return <article key={turn.id} className="space-y-4">
        <div className="flex justify-end"><p className="max-w-[90%] whitespace-pre-wrap break-words rounded-[22px] bg-slate-100 px-4 py-3 text-sm leading-6 text-slate-900 dark:bg-slate-800 dark:text-slate-100">{turn.prompt}</p></div>
-       <div className="flex items-start gap-2.5 sm:gap-3"><img src="/khanyra-app-icon.svg" alt="" className="mt-0.5 h-8 w-8 shrink-0 rounded-lg border border-slate-200 dark:border-slate-700"/><div className="min-w-0 flex-1 space-y-3 text-sm leading-6">
+       <div data-khanyisa-reply={turn.id} className="flex items-start gap-2.5 sm:gap-3"><img src="/khanyra-app-icon.svg" alt="" className="mt-0.5 h-8 w-8 shrink-0 rounded-lg border border-slate-200 dark:border-slate-700"/><div className="min-w-0 flex-1 space-y-3 text-sm leading-6">
         {turn.status==="thinking"?thinking(settings.thinking):turn.status==="stopped"?<p>Search stopped. You can send another request.</p>:turn.status==="clarify"?<p>I can help find accommodation. Which campus, area, residence name, budget or room type would you prefer?</p>:turn.status==="error"?<p>I couldn't reach the accommodation catalogue right now. <button type="button" className="font-semibold underline" disabled={busy} onClick={()=>void send(turn.prompt)}>Try again</button>.</p>:<>
          <p>{turn.rows.length?<>I've found {turn.rows.length===48?"48 candidate listings in this search batch":turn.rows.length+" candidate listing"+(turn.rows.length===1?"":"s")} {travel.label?"for "+travel.label:"based on your request"}. Here {turn.rows.length===1?"is":"are"} the {turn.rows.length===1?"option":"options"} I can show you.</>:<>{settings.empty}</>}</p>
          {intent.bursary&&<p className="text-xs text-slate-600 dark:text-slate-400">Bursary eligibility needs confirmation with ResKonnect.</p>}
@@ -129,14 +144,16 @@ export default function KhanyisaChat({initialQuery="",embedded=true,settings=kha
           </div>;
          })}
          {ranked.length>turn.visible&&<button type="button" className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800" onClick={()=>update(turn.id,t=>({...t,visible:t.visible+PAGE}))}>Show more results <ChevronDown className="inline h-3.5 w-3.5"/></button>}
-         {settings.travel&&turn.compared.length>0&&<p className="text-[11px] text-slate-500 dark:text-slate-400">Route estimates · Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer" className="underline">Geoapify</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a>. Travel times may vary. Speed-based estimates cannot confirm time limits.</p>}
+         {settings.travel&&turn.compared.length>0&&<p className="text-xs text-slate-600 dark:text-slate-400">Travel times may vary. Speed-based estimates cannot confirm time limits.</p>}
          {settings.copy&&turn.rows.length>0&&<button type="button" onClick={()=>void copy(turn,ranked)} aria-label="Copy accommodation results" title={settings.copyDescription||undefined} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{copied===turn.id?<Check className="h-4 w-4"/>:<Copy className="h-4 w-4"/>}{copied===turn.id?"Copied":settings.copyLabel}</button>}
         </>}
        </div></div>
       </article>;
     })}
-    <div ref={endRef}/>
+   </div></div>
+   {showLatest&&turns.length>0&&<button type="button" onClick={jumpLatest} aria-label="Jump to latest response" className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-md dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"><ChevronDown className="h-4 w-4"/>Latest</button>}
    </div>
+   {settings.travel&&lastIdentity.current===identity&&turns.some(t=>t.compared.length>0)&&<p aria-label="Route data attribution" className="mb-2 mt-1 text-right text-[11px] leading-5 text-slate-500 dark:text-slate-400">Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer" className="underline">Geoapify</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a></p>}
    <form onSubmit={submit} className="relative rounded-[26px] border border-slate-300 bg-white p-3 shadow-sm focus-within:border-slate-400 dark:border-slate-700 dark:bg-slate-900">
     {campus&&<div className="mb-2 inline-flex max-w-full items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800 dark:bg-slate-800 dark:text-slate-100"><MapPin className="h-3 w-3"/><span className="truncate">{campuses.find(c=>c[0]===campus)?.[1]}</span><button type="button" aria-label="Remove chat campus" onClick={()=>{setCampus("");if(previous.current)previous.current={...previous.current,travel:{...previous.current.travel,key:"",label:""}};}}><X className="h-3.5 w-3.5"/></button></div>}
     <textarea ref={inputRef} aria-label="Ask Khanyisa AI for accommodation" value={draft} onChange={e=>setDraft(e.target.value.slice(0,250))} rows={2} maxLength={250} placeholder={settings.placeholder} className="block w-full min-h-[54px] max-h-36 resize-y border-0 !bg-white px-2 py-1.5 text-base !text-slate-900 caret-slate-900 placeholder:!text-slate-500 outline-none focus:ring-0 dark:!bg-slate-900 dark:!text-slate-100 dark:caret-slate-100 dark:placeholder:!text-slate-400" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send(draft);}}}/>
