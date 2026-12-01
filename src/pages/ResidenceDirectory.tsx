@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Link,useSearchParams} from "react-router-dom";
-import {ArrowLeft,ArrowUp,Building2,MapPin,Search,Sparkles,ShieldCheck} from "lucide-react";
+import {ArrowLeft,ArrowUp,Building2,MapPin,Sparkles,ShieldCheck} from "lucide-react";
 import SEO from "@/components/SEO";
 import DashboardLayout from "@/components/DashboardLayout";
 import {supabase} from "@/integrations/supabase/client";
@@ -15,6 +15,7 @@ export function interpretKhanyisa(raw:string):Intent{
  const room=/\b(single|private room)\b/.test(s)?"single":/\b(shared|sharing|double|twin)\b/.test(s)?"sharing":/\b(bachelor|studio)\b/.test(s)?s.match(/\b(bachelor|studio)\b/)![0]:null;
  const amenities:string[]=[];
  for(const [pattern,key] of [[/\bwifi\b/,"wifi"],[/\b(transport|shuttle)\b/,"transport"],[/\b(laundry|washing machine)\b/,"laundry"],[/\b(parking|car park)\b/,"parking"],[/\b(furnished|furniture)\b/,"furnished"],[/\b(security|cctv|cameras)\b/,"security"],[/\b(wheelchair|accessible|disability|disabled|disabilities|wheelchair accessible)\b/,"accessible"]] as const){if(pattern.test(s))amenities.push(key);s=s.replace(pattern," ");}
+ s=s.replace(/\b(?:(?:within|under|below|less than|up to|over|above|at least)\s+)?\d+(?:\.\d+)?\s*(?:km|kilometres?|kilometers?)\b/g," ");
  const numeric=(v:string)=>Number(v.replace(/[, ]/g,""));
  const range=s.match(/(?:between\s+)?r?\s*(\d[\d,]*)\s*(?:to|and|-)\s*r?\s*(\d[\d,]*)/);
  const upper=s.match(/(?:under|below|up to|less than|max(?:imum)?|budget(?: of)?|not more than)\s*r?\s*(\d[\d,]*)/);
