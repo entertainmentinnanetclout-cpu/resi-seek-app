@@ -4,6 +4,46 @@ import {ArrowLeft,ArrowUp,Building2,MapPin,Sparkles,ShieldCheck} from "lucide-re
 import SEO from "@/components/SEO";
 import DashboardLayout from "@/components/DashboardLayout";
 import {supabase} from "@/integrations/supabase/client";
+import {useAuth} from "@/contexts/AuthContext";
+
+
+const campuses=[
+ ["tut-pretoria","TUT Pretoria West","pretoria west","pretoria main","main campus"],
+ ["tut-arcadia","TUT Arcadia","arcadia"],["tut-arts","TUT Arts","arts campus","arts"],
+ ["tut-ga-rankuwa","TUT Ga-Rankuwa","ga rankuwa","garankuwa"],
+ ["tut-sosh-north","TUT Soshanguve North","soshanguve north","sosh north"],
+ ["tut-sosh-south","TUT Soshanguve South","soshanguve south","sosh south"],
+ ["tut-emalahleni","TUT eMalahleni","emalahleni","witbank"],
+ ["tut-mbombela","TUT Mbombela","mbombela","nelspruit"],["tut-polokwane","TUT Polokwane","polokwane"],
+ ["tnc-pretoria","TNC Pretoria / Arcadia","pretoria","arcadia"],
+ ["tnc-mamelodi","TNC Mamelodi","mamelodi"],["tnc-rosslyn","TNC Rosslyn","rosslyn"],
+ ["tnc-sosh-north","TNC Soshanguve North","soshanguve north","sosh north"],
+ ["tnc-sosh-south","TNC Soshanguve South","soshanguve south","sosh south"],
+ ["tnc-temba","TNC Temba","temba","hammanskraal"],
+ ["tsc-pretoria-west","TSC Pretoria West","pretoria west"],["tsc-atteridgeville","TSC Atteridgeville","atteridgeville"],
+ ["tsc-centurion","TSC Centurion","centurion"],["tsc-odi","TSC Odi","odi","mabopane"]
+] as const;
+type TravelMode="walk"|"drive"|"bike";
+function travelIntent(raw:string,selected:string){
+ const normalized=raw.toLowerCase().replace(/-/g," ").replace(/\s+/g," ");
+ const institution=/\b(tnc|tshwane north)\b/.test(normalized)?"tnc":/\b(tsc|tshwane south)\b/.test(normalized)?"tsc":/\b(tut|tshwane university of technology)\b/.test(normalized)?"tut":"";
+ // An unqualified place remains a location search, not an inferred institution.
+ const auto=institution?campuses.filter(c=>c[0].startsWith(institution+"-")).flatMap(c=>c.slice(2).map(a=>({key:c[0],alias:a}))).sort((a,b)=>b.alias.length-a.alias.length).find(a=>normalized.includes(a.alias)):undefined;
+ const key=auto?.key||selected||"";
+ const campus=campuses.find(c=>c[0]===key);
+ const mode:TravelMode=/\b(cycling|bicycle|bike|e scooter)\b/.test(normalized)?"bike":/\b(shuttle|taxi|drive|driving|car|transport|e hailing)\b/.test(normalized)?"drive":"walk";
+ const km=normalized.match(/\b(?:within|under|below|up to|less than|max(?:imum)?)\s*(\d+(?:\.\d+)?)\s*(?:km|kilometres?|kilometers?)\b/);
+ const mins=normalized.match(/\b(?:within|under|below|up to|less than|max(?:imum)?)\s*(\d+)\s*(?:min(?:ute)?s?)\b/);
+ let rest=raw.replace(/\b(?:within|under|below|up to|less than|max(?:imum)?)\s*\d+(?:\.\d+)?\s*(?:km|kilometres?|kilometers?|min(?:ute)?s?)\b/gi," ");
+ if(campus){
+  for(const a of [...campus.slice(2)].sort((a,b)=>b.length-a.length))rest=rest.replace(new RegExp("\\b"+a.replace(/[.*+?^\${}()|[\]\\]/g,"\\const suggestions=").replace(/ /g,"[ -]+")+"\\b","gi")," ");
+  rest=rest.replace(/\b(tut|tnc|tsc|tshwane university of technology|tshwane north(?: tvet college)?|tshwane south(?: tvet college)?)\b/gi," ");
+ }
+ rest=rest.replace(/\b(?:walking|walk|driving|drive|cycling|bicycle|bike|minutes?|mins?|kilometres?|kilometers?)\b/gi," ");
+ // A transport mode is not automatically a requirement for landlord-provided transport.
+ if(/\b(?:by|via)\s+(?:shuttle|car|taxi|transport)\b/i.test(rest))rest=rest.replace(/\b(?:by|via)\s+(?:shuttle|car|taxi|transport)\b/gi," ");
+ return {key,label:campus?.[1]||"",mode,maxKm:km?Number(km[1]):null,maxMinutes:mins?Number(mins[1]):null,rest};
+}
 
 const suggestions=["Accommodation in Pretoria West","NSFAS rooms near TUT","Single room under R3,500","Wheelchair accessible accommodation"];
 type Intent={terms:string[];max:number|null;min:number|null;funding:string|null;room:string|null;amenities:string[];first:boolean;distance:boolean;bursary:boolean};
@@ -28,9 +68,13 @@ export function interpretKhanyisa(raw:string):Intent{
  const terms=[...new Set(s.replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(t=>t.length>=2))].slice(0,12);
  return {terms,max,min,funding,room,amenities,first,distance,bursary};
 }
-type Result={id:string;slug:string|null;name:string;city:string|null;campus:string|null;price:number|null;price_verified:boolean;accepts_nsfas:boolean|null;room_type:string|null;room_types:string[]|null;discovery_placement:string|null;photo_ready:boolean};
+type Result={id:string;slug:string|null;name:string;city:string|null;campus:string|null;price:number|null;price_verified:boolean;accepts_nsfas:boolean|null;room_type:string|null;room_types:string[]|null;discovery_placement:string|null;photo_ready:boolean;drive_km:number|null;drive_min:number|null;walk_km:number|null;walk_min:number|null;bike_km:number|null;bike_min:number|null};
 export default function ResidenceDirectory(){
  const [params]=useSearchParams();
+ const {user,isLoading:authLoading}=useAuth();
+ const signedIn=!!user&&!user.is_anonymous&&!authLoading;
+ const [campusKey,setCampusKey]=useState("");
+ const [travel,setTravel]=useState<ReturnType<typeof travelIntent>|null>(null);
  const [query,setQuery]=useState(params.get("query")?.slice(0,250)||"");
  const [submitted,setSubmitted]=useState("");
  const [intent,setIntent]=useState<Intent|null>(null);
@@ -40,12 +84,12 @@ export default function ResidenceDirectory(){
  const seq=useRef(0);
  async function search(value:string){
   const clean=value.trim().slice(0,250);if(!clean)return;
-  const request=++seq.current;const parsed=interpretKhanyisa(clean);
+  const request=++seq.current;const routeIntent=travelIntent(clean,campusKey);const parsed=interpretKhanyisa(routeIntent.rest);setTravel(routeIntent);if(routeIntent.key)setCampusKey(routeIntent.key);
   setSubmitted(clean);setIntent(parsed);setRows([]);setError("");
-  if(!parsed.terms.length&&parsed.max===null&&parsed.min===null&&!parsed.funding&&!parsed.room&&!parsed.amenities.length){setLoading(false);return;}
+  if(!routeIntent.key&&!parsed.terms.length&&parsed.max===null&&parsed.min===null&&!parsed.funding&&!parsed.room&&!parsed.amenities.length){setLoading(false);return;}
   setLoading(true);
   try{
-   const {data,error}=await (supabase as any).rpc("rk_khanyisa_search",{p_terms:parsed.terms,p_max_price:parsed.max,p_min_price:parsed.min,p_funding:parsed.funding,p_room:parsed.room,p_amenities:parsed.amenities,p_limit:48});
+   const {data,error}=await (supabase as any).rpc(signedIn?"rk_khanyisa_ranked_search":"rk_khanyisa_campus_candidates",{p_terms:parsed.terms,p_max_price:parsed.max,p_min_price:parsed.min,p_funding:parsed.funding,p_room:parsed.room,p_amenities:parsed.amenities,p_campus:routeIntent.key||null,p_priority:parsed.first||parsed.distance||parsed.amenities.includes("accessible")||routeIntent.maxKm!==null||routeIntent.maxMinutes!==null,p_mode:routeIntent.mode,p_max_km:routeIntent.key&&signedIn?routeIntent.maxKm:null,p_max_minutes:routeIntent.key&&signedIn?routeIntent.maxMinutes:null});
    if(request!==seq.current)return;
    if(error)throw error;
    setRows(Array.isArray(data)?data:[]);
@@ -54,7 +98,7 @@ export default function ResidenceDirectory(){
  }
  useEffect(()=>{const initial=params.get("query");if(initial){setQuery(initial.slice(0,250));void search(initial);}},[params]);
  const submit=(e:FormEvent)=>{e.preventDefault();void search(query);};
- const noCriteria=intent&&!intent.terms.length&&intent.max===null&&intent.min===null&&!intent.funding&&!intent.room&&!intent.amenities.length;
+ const noCriteria=intent&&!travel?.key&&!intent.terms.length&&intent.max===null&&intent.min===null&&!intent.funding&&!intent.room&&!intent.amenities.length;
  return <DashboardLayout>
  <SEO noIndex={false} title="Khanyisa AI | ResKonnect Accommodation Discover" canonicalPath="/directory/residences" description="Search published student accommodation by residence, location, campus, room type, budget and funding."/>
  <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
@@ -66,6 +110,7 @@ export default function ResidenceDirectory(){
  <h1 className="text-4xl font-black tracking-tight sm:text-5xl">Khanyisa AI</h1><p className="mt-2 text-sm font-semibold text-slate-300">Powered by KHANYRA AI 1.0</p><p className="mt-1 text-[10px] font-bold tracking-[.32em] text-cyan-300">NEON MAGIC</p>
  <h2 className="mt-7 text-2xl font-bold sm:text-3xl">Your next home starts here.</h2>
  <p className="mt-2 text-sm leading-6 text-slate-300">Tell me where you want to live, your campus, budget, funding or room requirements.</p>
+ <label className="mt-5 block text-left text-xs font-semibold text-slate-300">Campus for travel estimates<select aria-label="Campus for travel estimates" value={campusKey} onChange={e=>{setCampusKey(e.target.value);setRows([]);setSubmitted("");seq.current++;setLoading(false);}} className="mt-2 block w-full rounded-xl border border-white/20 bg-slate-900 p-3 text-sm text-white"><option value="">Choose campus (optional)</option>{campuses.map(c=><option key={c[0]} value={c[0]}>{c[1]}</option>)}</select></label>
  <form onSubmit={submit} className="mt-6 rounded-2xl border border-cyan-300/25 bg-slate-900/80 p-3 text-left shadow-lg">
  <textarea aria-label="Ask Khanyisa accommodation search" value={query} onChange={e=>setQuery(e.target.value)} maxLength={250} rows={3} placeholder="I need a single room in Pretoria West..." className="w-full resize-y bg-transparent p-2 text-base text-white outline-none placeholder:text-slate-400" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void search(query);}}}/>
  <div className="flex items-center justify-between gap-2"><span className="inline-flex items-center gap-2 text-xs text-slate-300"><Sparkles className="h-4 w-4 text-cyan-300"/>Intelligent database search</span><button type="submit" disabled={!query.trim()||loading} aria-label="Search" className="rounded-full bg-cyan-300 p-3 text-slate-950 disabled:opacity-40"><ArrowUp className="h-5 w-5"/></button></div>
@@ -75,10 +120,13 @@ export default function ResidenceDirectory(){
  </div></section>
  {submitted&&<section className="mt-6 space-y-3" aria-live="polite">
  <h2 className="text-lg font-bold">Results for your request</h2><p className="text-sm text-muted-foreground break-words">{submitted}</p>
- {intent&&(intent.first||intent.distance)&&<p className="rounded-xl border bg-muted/30 p-3 text-sm">Campus associations are searchable. Verified distances are not currently available, so proximity and first-year suitability must be confirmed before placement.</p>}
+ {travel?.key&&<p className="rounded-xl border bg-muted/30 p-3 text-sm">Campus: <strong>{travel.label}</strong>. {intent?.first?"First-year priority: shortest confirmed travel times first, unknown routes last. ":""}{signedIn?"Times are estimates based on mapped route distance; unknown routes are not treated as nearby.":"Sign in to see route distances, minutes and proximity ranking."}</p>}
+ {travel&&(travel.maxKm!==null||travel.maxMinutes!==null)&&(!travel.key||!signedIn)&&<p className="rounded-xl border p-3 text-sm">Your distance or time limit cannot be applied until you select a campus and sign in. These are candidate listings, not confirmed matches to that limit.</p>}
+ {intent&&(intent.first||intent.distance)&&!travel?.key&&<p className="rounded-xl border p-3 text-sm">Choose the exact campus above to rank accommodation by actual routes.</p>}
  {intent?.bursary&&<p className="text-sm text-muted-foreground">Bursary eligibility must be confirmed with ResKonnect.</p>}
- {loading?<p role="status" className="text-sm text-muted-foreground">Searching published accommodation…</p>:error?<div role="alert" className="rounded-xl border p-4">{error} <button className="font-bold underline" onClick={()=>void search(submitted)}>Retry</button></div>:noCriteria?<p className="rounded-xl border p-4 text-sm">Which campus, area, residence name or budget would you prefer?</p>:rows.length===0?<p className="rounded-xl border p-4 text-sm">No recorded matches for these criteria. Try a residence name, a nearby area or fewer requirements.</p>:<div className="space-y-2">{rows.map(r=><Link key={r.id} to={"/find-my-res/"+encodeURIComponent(r.slug||r.id)} className="flex items-start gap-3 rounded-xl border bg-card p-4 hover:border-primary/40">
- <Building2 className="mt-1 h-5 w-5 shrink-0 text-primary"/><div className="min-w-0 flex-1"><p className="font-bold break-words">{r.name}</p><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3 shrink-0"/>{[r.city,r.campus].filter(Boolean).join(" · ")||"Area details pending"}</p><p className="mt-1 text-xs text-muted-foreground">{r.price&&Number(r.price)>0?"R"+Number(r.price).toLocaleString("en-ZA")+" · "+(r.price_verified?"Recorded verified price":"Price to confirm"):"Price on enquiry"}{r.accepts_nsfas===true?" · NSFAS funding recorded; verify eligibility":""}</p><p className="mt-1 text-xs text-muted-foreground">Availability and property details require confirmation.</p></div><span className="shrink-0 text-xs font-semibold text-primary">View</span></Link>)}</div>}
+ {loading?<p role="status" className="text-sm text-muted-foreground">Searching published accommodation…</p>:error?<div role="alert" className="rounded-xl border p-4">{error} <button className="font-bold underline" onClick={()=>void search(submitted)}>Retry</button></div>:noCriteria?<p className="rounded-xl border p-4 text-sm">Which campus, area, residence name or budget would you prefer?</p>:rows.length===0?<p className="rounded-xl border p-4 text-sm">No confirmed matches for these criteria. Missing route evidence cannot satisfy a distance or time limit. Try a residence name, nearby area or fewer requirements.</p>:<div className="space-y-2">{rows.map(r=><Link key={r.id} to={"/find-my-res/"+encodeURIComponent(r.slug||r.id)} className="flex items-start gap-3 rounded-xl border bg-card p-4 hover:border-primary/40">
+ <Building2 className="mt-1 h-5 w-5 shrink-0 text-primary"/><div className="min-w-0 flex-1"><p className="font-bold break-words">{r.name}</p><p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="h-3 w-3 shrink-0"/>{[r.city,r.campus].filter(Boolean).join(" · ")||"Area details pending"}</p><p className="mt-1 text-xs text-muted-foreground">{r.price&&Number(r.price)>0?"R"+Number(r.price).toLocaleString("en-ZA")+" · "+(r.price_verified?"Recorded verified price":"Price to confirm"):"Price on enquiry"}{r.accepts_nsfas===true?" · NSFAS funding recorded; verify eligibility":""}</p>{travel?.key&&signedIn&&<div className="mt-2 flex flex-wrap gap-2 text-xs">{r.drive_min!==null&&r.drive_min!==undefined&&<span className="rounded-md bg-muted p-2">Shuttle/car: {r.drive_km} km · ~{r.drive_min} min</span>}{r.walk_min!==null&&r.walk_min!==undefined&&<span className="rounded-md bg-muted p-2">Walk: {r.walk_km} km · ~{r.walk_min} min</span>}{r.bike_min!==null&&r.bike_min!==undefined&&<span className="rounded-md bg-muted p-2">Cycle: {r.bike_km} km · ~{r.bike_min} min</span>}{r.drive_min==null&&r.walk_min==null&&r.bike_min==null&&<span className="text-muted-foreground">Campus route pending address verification.</span>}</div>}<p className="mt-1 text-xs text-muted-foreground">Availability and property details require confirmation.</p></div><span className="shrink-0 text-xs font-semibold text-primary">View</span></Link>)}</div>}
+ {travel?.key&&signedIn&&<p className="text-xs text-muted-foreground">Estimated at 30 km/h for shuttle/car, 5 km/h walking, 15 km/h cycling. Traffic, waits and security checks may add time. Map data: © <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap contributors</a>.</p>}
  <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4"/>For enquiries: ResKonnect · 063 732 3192 · reskonnect@gmail.com</p>
  </section>}
  </main></DashboardLayout>;
