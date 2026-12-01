@@ -27,10 +27,21 @@ async function geocode(address:string,locality:string){
  if(rows.length!==1)return null;
  return {lat:Number(rows[0].geometry.location.lat),lng:Number(rows[0].geometry.location.lng)};
 }
+function classifyGoogleError(raw:unknown){
+ const s=String(raw||"").toLowerCase();
+ if(/referer|referrer|ip address|ip_address|ip.*blocked|http referer/.test(s))return "application_restriction";
+ if(/billing|payment/.test(s))return "billing_required";
+ if(/api_key_invalid|api key not valid|invalid api key|invalid key/.test(s))return "invalid_key";
+ if(/api_key_service_blocked|api target|not authorized to use this api|not authorised to use this api|api restrictions/.test(s))return "api_key_service_restriction";
+ if(/service_disabled|not been used|not enabled|enable it|has been disabled/.test(s))return "api_not_enabled";
+ if(/quota|resource_exhausted|rate limit/.test(s))return "quota_exceeded";
+ if(/permission_denied|request_denied|forbidden/.test(s))return "permission_denied";
+ return "provider_error";
+}
 const waypoint=(p:{lat:number,lng:number})=>({location:{latLng:{latitude:p.lat,longitude:p.lng}}});
 async function matrix(origins:{id:string,point:{lat:number,lng:number}}[],dest:{lat:number,lng:number},mode:"DRIVE"|"WALK"){
  const resp=await fetch("https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":apiKey,"X-Goog-FieldMask":"originIndex,destinationIndex,status,condition,distanceMeters"},body:JSON.stringify({origins:origins.map(o=>({waypoint:waypoint(o.point)})),destinations:[{waypoint:waypoint(dest)}],travelMode:mode,...(mode==="DRIVE"?{routingPreference:"TRAFFIC_UNAWARE"}:{})}),signal:AbortSignal.timeout(11000),redirect:"error"});
- if(!resp.ok)throw Error("Routes API unavailable");
+ if(!resp.ok){const e=await resp.json().catch(()=>({}));throw Error(classifyGoogleError([e?.error?.status,e?.error?.message,...(Array.isArray(e?.error?.details)?e.error.details.map((x:any)=>x.reason):[])].join(" ")));}
  const rows=await resp.json();
  if(!Array.isArray(rows))throw Error("Invalid route response");
  const result=new Map<string,number>();
@@ -64,7 +75,7 @@ Deno.serve(async(req)=>{
    const u=new URL("https://maps.googleapis.com/maps/api/geocode/json");
    u.searchParams.set("address","Staatsartillerie Road, Pretoria West, Pretoria, South Africa");u.searchParams.set("components","country:ZA");u.searchParams.set("key",apiKey);
    const resp=await fetch(u,{signal:AbortSignal.timeout(9000),redirect:"error"});const j=await resp.json();
-   result.geocoding=resp.ok&&j.status==="OK"&&Array.isArray(j.results)&&j.results.length>0?"passed":String(j.status||resp.status).slice(0,32);
+   result.geocoding=resp.ok&&j.status==="OK"&&Array.isArray(j.results)&&j.results.length>0?"passed":classifyGoogleError([j.status,j.error_message].join(" "));
   }catch{result.geocoding="request_failed";}
   try{
    const c=await db.from("resmap_campuses").select("campus_key,latitude,longitude").in("campus_key",["tut-pretoria","tut-arts"]);
@@ -72,8 +83,8 @@ Deno.serve(async(req)=>{
    if(a&&b&&valid(a.latitude,a.longitude)&&valid(b.latitude,b.longitude)){
     const origins=[{id:"public_campus",point:{lat:a.latitude,lng:a.longitude}}],dest={lat:b.latitude,lng:b.longitude};
     const r=await Promise.allSettled([matrix(origins,dest,"DRIVE"),matrix(origins,dest,"WALK")]);
-    result.driving=r[0].status==="fulfilled"&&r[0].value.has("public_campus")?"passed":"failed";
-    result.walking=r[1].status==="fulfilled"&&r[1].value.has("public_campus")?"passed":"failed";
+    result.driving=r[0].status==="fulfilled"?(r[0].value.has("public_campus")?"passed":"no_route"):classifyGoogleError(r[0].reason?.message);
+    result.walking=r[1].status==="fulfilled"?(r[1].value.has("public_campus")?"passed":"no_route"):classifyGoogleError(r[1].reason?.message);
    }
   }catch{/* No raw provider responses or credentials returned. */}
   return json(result);
