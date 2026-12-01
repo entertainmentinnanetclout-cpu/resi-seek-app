@@ -43,7 +43,7 @@ test("all published properties remain name-searchable, direct-link accessible an
  assert.match(hook,/Authorization:\x27Bearer \x27\+EXTERNAL_SUPABASE_ANON_KEY/);
  assert.match(hook,/if\(!signedIn\)return publicRows\.map\(guestResidence\)/);
  assert.match(detail,/noIndex=\{residence\.is_visible === false\}/);
- assert.match(directory,/Powered by KHANYRE AI 1\.0/);
+ assert.match(directory,/Powered by KHANYRA AI 1\.0/);
  assert.match(hook,/url\.searchParams\.set\(\x27is_visible\x27,\x27eq.true\x27\)/);
  assert.match(directory,/encodeURIComponent\(r\.slug\|\|r\.id\)/);
  assert.match(app,/path="\/directory\/residences"/);
