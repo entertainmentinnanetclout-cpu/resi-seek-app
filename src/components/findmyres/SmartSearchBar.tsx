@@ -12,7 +12,7 @@ import type { ResidenceFilters } from "@/hooks/useResidenceFilters";
 import { FindMyResLocationPrompt } from "@/components/findmyres/FindMyResLocationPrompt";
 
 const ResMapExperience = lazy(() => import("@/components/resmap/ResMapPlatform"));
-const ResDiscoveryEngine = lazy(() => import("@/components/resmap/ResDiscoveryEngine"));
+
 
 interface SmartSearchBarProps {
   filters: ResidenceFilters;
@@ -38,7 +38,7 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
     const params = new URLSearchParams(location.search);
     params.delete("view"); params.delete("mode"); params.delete("discovery"); params.delete("group");
     if (mode === "map") params.set("view", "map");
-    if (mode === "discovery") params.set("discovery", "discover");
+    if (mode === "discovery") { navigate("/directory/residences"+(filters.searchQuery.trim()?"?query="+encodeURIComponent(filters.searchQuery.trim()):"")); return; }
     navigate({ pathname: location.pathname, search: params.toString() ? `?${params}` : "" }, { replace: true, preventScrollReset: true });
   };
 
@@ -86,15 +86,15 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
           </div>
           {filters.nsfasOnly && <p className="text-xs leading-5 text-muted-foreground">This filter uses funding/accreditation context in listing data. It does not by itself prove current official accreditation; verify the status shown on the residence or NSFAS status page.</p>}
           <div className="flex flex-col gap-3 border-t border-border/50 pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">{resultCount}</span> of {totalCount} residences{resultCount === 0 && totalCount > 0 ? " · Try another campus or clear filters" : ""}</p>
-            <div className="grid grid-cols-2 gap-2 sm:flex"><Button type="button" onClick={() => navigateOverlay("discovery")} variant="outline" className="rk-clay-action h-10 rounded-full px-4"><Sparkles className="mr-2 h-4 w-4 text-[#f5b32f]" />AI Finder</Button><Button type="button" onClick={() => navigateOverlay("map")} className="h-10 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] px-5 text-white shadow-lg"><MapPinned className="mr-2 h-4 w-4" />Map & 3D</Button></div>
+            <p className="text-sm text-muted-foreground">Explore selected residences{resultCount === 0 && totalCount > 0 ? " · Try Khanyisa AI for more options" : ""}</p>
+            <div className="grid grid-cols-2 gap-2 sm:flex"><Button type="button" onClick={() => navigateOverlay("discovery")} variant="outline" className="rk-clay-action h-10 rounded-full px-4"><Sparkles className="mr-2 h-4 w-4 text-[#f5b32f]" />Khanyisa AI</Button><Button type="button" onClick={() => navigateOverlay("map")} className="h-10 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] px-5 text-white shadow-lg"><MapPinned className="mr-2 h-4 w-4" />Map & 3D</Button></div>
           </div>
         </div>
       </div>
     </div>
     <Suspense fallback={<div role="status" className="fixed inset-0 z-[240] grid place-items-center bg-slate-950 text-sm font-semibold text-white">Opening ResKonnect Finder…</div>}>
       {mapOpen && <ResMapExperience filters={filters} updateFilter={updateFilter} resetFilters={resetMapFilters} onClose={() => navigateOverlay("close")} />}
-      {discoveryOpen && <ResDiscoveryEngine filters={filters} initialQuery={query.get("query")||filters.searchQuery} onClose={() => navigateOverlay("close")} />}
+      {discoveryOpen && <div className="fixed bottom-4 left-4 right-4 z-[240] rounded-xl border bg-background p-4 shadow-lg"><Button onClick={()=>navigateOverlay("discovery")}>Open Khanyisa AI</Button><Button variant="ghost" onClick={()=>navigateOverlay("close")}>Close</Button></div>}
     </Suspense>
   </>;
 }
