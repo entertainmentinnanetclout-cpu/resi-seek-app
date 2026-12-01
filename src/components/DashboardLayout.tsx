@@ -28,6 +28,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
 
   const publicNavItems = [
     { icon: Search, label: "Find My Res", path: "/findmyres" },
+    { icon: Sparkles, label: "Khanyisa AI", path: "/directory/residences" },
     { icon: FileText, label: "Apply", path: "/apply" },
     { icon: BriefcaseBusiness, label: "Opportunities", path: "/opportunities" },
   ];
@@ -76,8 +77,8 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
                 onClick={() => navigate(item.path)}
                 className={`flex w-full min-w-0 items-center gap-3 rounded-lg px-4 py-3 text-left transition-smooth ${active ? "bg-primary text-primary-foreground shadow-md" : "hover:bg-primary/10"}`}
               >
-                <Icon className="h-5 w-5 shrink-0" />
-                <span className="min-w-0 truncate font-medium">{item.label}</span>
+                {item.path==="/directory/residences"?<img src="/khanyra-app-icon.svg" alt="" className="h-6 w-6 shrink-0 rounded-md"/>:<Icon className="h-5 w-5 shrink-0" />}
+                <span className="min-w-0 truncate font-medium">{item.label}</span>{item.path==="/directory/residences"&&<span className="ml-auto shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-bold">BETA</span>}
               </button>
             );
           })}
