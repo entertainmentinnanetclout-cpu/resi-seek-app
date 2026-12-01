@@ -174,3 +174,6 @@ verify_jwt = false
 
 [functions.notification-event]
 verify_jwt = false # SQL webhook uses Vault-backed HMAC validation
+
+[functions.khanyisa-travel-worker]
+verify_jwt = false
