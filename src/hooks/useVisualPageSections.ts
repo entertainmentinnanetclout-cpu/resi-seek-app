@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {useAuth} from "@/contexts/AuthContext";
+import {withKhanyisaSlots} from "@/lib/khanyisaVisualSettings";
 import {isVisualPreviewAuthorized} from "@/lib/adminVisualPreview";
 
 export type VisualPageKey = "landing" | "findmyres";
@@ -58,7 +59,7 @@ export function useVisualPageSections(page:VisualPageKey) {
   if(!isPreview)return;
   // Exactly one receiver per public page: the page owns this hook and all blocks
   // consume the same data. Never install one listener/query per visual section.
-  const registered=new Set((data.length?data.map(row=>row.section_key):pageDefaults[page].map(row=>row[0])));
+  const registered=new Set([...withKhanyisaSlots(data,page).map(row=>row.section_key),...pageDefaults[page].map(row=>row[0])]);
   const send=(type:string,extra:Record<string,unknown>={})=>{
    window.parent.postMessage({type,page,...extra},window.location.origin);
   };
@@ -118,7 +119,7 @@ export function useVisualPageSections(page:VisualPageKey) {
   const base=(data.length?data:pageDefaults[page].map(([key,title,position,required])=>({
    page_key:page,section_key:key,title,position,required,visible:true,editable_copy:false,headline:"",subtitle:"",
   } as VisualPageSection)));
-  return base.map(item=>preview[item.section_key]?{...item,...preview[item.section_key]}:item);
+  return withKhanyisaSlots(base,page).map(item=>preview[item.section_key]?{...item,...preview[item.section_key]}:item);
  },[data,page,preview]);
  const byKey=useMemo(()=>Object.fromEntries(sections.map(item=>[item.section_key,item])) as Record<string,VisualPageSection>,[sections]);
  return {sections,byKey,isLoading,error,refetch,isPreview};
