@@ -501,7 +501,7 @@ const FindMyRes = () => {
                 </>
               )}
 
-              <VisualPageBlock page="findmyres" sectionKey="khanyisa" slot={byKey.khanyisa} preview={isPreview}><Suspense fallback={<div id="khanyisa-chat" className="mt-8 border-t py-8 text-sm text-slate-500" role="status">Loading Khanyisa AI…</div>}><KhanyisaChat initialQuery={searchParams.get("ask")||""} settings={khanyisaSettings(byKey)} catalogue={residences} signals={livingSignals}/></Suspense></VisualPageBlock>
+              <VisualPageBlock page="findmyres" sectionKey="khanyisa" slot={byKey.khanyisa} preview={isPreview}><Suspense fallback={<div id="khanyisa-chat" className="mt-8 border-t py-8 text-sm text-slate-500" role="status">Loading Khanyisa AI…</div>}><KhanyisaChat initialQuery={searchParams.get("ask")||(typeof location.state?.khanyisaDraft==="string"?location.state.khanyisaDraft.slice(0,250):"")} settings={khanyisaSettings(byKey)} catalogue={residences} signals={livingSignals}/></Suspense></VisualPageBlock>
             </div>
           </div>
         </div>

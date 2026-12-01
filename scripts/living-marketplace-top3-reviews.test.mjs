@@ -125,7 +125,7 @@ test("monthly showcase and search use ResKonnect navy, blue and gold instead of 
   assert.doesNotMatch(body,/#e94478|#e94578|#ce2d64|#c62c62|#f6f0ff|#f1e9ff|#61379a|#5c3297|#e6786a|#d77858|#fff6ef/i);
  }
  assert.match(spotlight,/ResKonnect Living/);
- assert.match(finder,/Search student living with ResKonnect/);
+ assert.match(finder,/Find accommodation with Khanyisa AI/);
  assert.match(monthly,/ResKonnect Top 3/);
 });
 
@@ -149,15 +149,16 @@ test("reservation and application counts are inaccessible to public Top 3 consum
  assert.match(privatePortal,/reservations2027/);
  assert.match(privatePortal,/get_residence_portal_reservations/);
 });
-test("landing regular and AI-assisted searches pass typed text into matching listings",()=>{
+test("landing shared AI conversation and standard search entry points retain functional navigation",()=>{
  const pub=read("src/components/PublicQuickSearch.tsx");
  const engine=read("src/components/resmap/ResDiscoveryEngine.tsx");
  const intent=read("src/lib/resmap/housingSearchIntent.ts");
  const filters=read("src/hooks/useResidenceFilters.ts");
- assert.match(finder,/navigate\("\/findmyres"/);
- assert.match(finder,/params.set\("query"/);
- assert.match(finder,/params.set\("ask"/);
- assert.match(finder,/#khanyisa-chat/);
+ const chat=read("src/components/findmyres/KhanyisaChat.tsx");
+ assert.match(finder,/<KhanyisaChat homepage embedded=\{false\}/);
+ assert.match(chat,/navigate\("\/findmyres#khanyisa-chat",\{state:\{khanyisaDraft:query\}\}\)/);
+ assert.match(find,/location.state\?\.khanyisaDraft/);
+ assert.match(finder,/to="\/findmyres"/);
  assert.match(smart,/hash:"#khanyisa-chat"/);
  assert.match(engine,/initialQuery=""/);
  assert.match(engine,/interpretHousingSearch\(searchText\)/);
@@ -169,4 +170,22 @@ test("landing regular and AI-assisted searches pass typed text into matching lis
  assert.match(pub,/openResidenceSearch/);
  assert.match(pub,/Open Khanyisa AI accommodation matching/);
  assert.match(pub,/ai\?"#khanyisa-chat":"#results"/);
+});
+
+test("below-hero homepage chat uses real bounded public previews and existing visual settings",()=>{
+ const chat=read("src/components/findmyres/KhanyisaChat.tsx");
+ assert.ok(landing.indexOf('<LivingSearchDock signals=')>landing.indexOf('sectionKey="hero"'));
+ assert.ok(landing.indexOf('<LivingSearchDock signals=')<landing.indexOf('sectionKey="spotlight"'));
+ assert.match(finder,/lazy\(\(\)=>import\("\.\/KhanyisaChat"\)\)/);
+ assert.match(finder,/queryKey:\["rk-visual-sections","findmyres"\]/);
+ assert.match(finder,/settings.enabled\?/);
+ assert.match(chat,/const HOME_PAGE=3/);assert.match(chat,/const HOME_LIMIT=6/);
+ assert.match(chat,/rk_khanyisa_campus_candidates/);
+ assert.match(chat,/if\(homepage&&rows.length\)/);
+ assert.match(chat,/\.from\("reskonnect_public_catalog_v"\)\.select\("id,is_visible,cover_image_url,image_url,images,institution_tags,accepts_university,accepts_tvet"\)\.eq\("is_visible",true\)\.in\("id",ids\)\.limit\(48\)/);
+ assert.match(chat,/ranked.slice\(0,Math.min\(turn.visible,resultLimit\)\)/);
+ assert.match(chat,/Continue search in Find My Res/);
+ assert.match(chat,/if\(!settings.travel\|\|!signedIn/);
+ assert.doesNotMatch(finder,/\.from\("residences"\)/);
+ assert.doesNotMatch(finder,/useVisualPageSections\("findmyres"\)/);
 });
