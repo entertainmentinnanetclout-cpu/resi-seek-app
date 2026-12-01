@@ -5,7 +5,7 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const src=read("src/lib/marketing/residencePack.ts");
 const transpile=source=>ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 const asModule=async source=>import("data:text/javascript;base64,"+Buffer.from(transpile(source)).toString("base64"));
-const {fitRect,FORMATS,renderPoster,renderShowcase,TEMPLATE_VERSION,bands,amenityKind}=await asModule(src.replace('import { BRAND } from "@/constants/brand";','const BRAND={contact:{website:"www.reskonnect.org",phone:"063 732 3192"}};'));
+const {fitRect,coverRect,normalizeCrop,FORMATS,renderPoster,renderShowcase,TEMPLATE_VERSION,bands,amenityKind}=await asModule(src.replace('import { BRAND } from "@/constants/brand";','const BRAND={contact:{website:"www.reskonnect.org",phone:"063 732 3192"}};'));
 assert.deepEqual(FORMATS.square.width,FORMATS.square.height);
 assert.equal(FORMATS.instagram.width/FORMATS.instagram.height,4/5);
 assert.equal(FORMATS.tiktok.width/FORMATS.tiktok.height,9/16);
@@ -42,7 +42,7 @@ assert.equal(dv.getUint16(zip.length-12,true),1);
 await assert.rejects(()=>packZip([{name:"../bad",blob:new Blob(["x"])}]),/Invalid pack filename/);
 const ui=read("src/components/admin/ResidencePackStudio.tsx");
 assert.ok(ui.includes("BRAND.logos.icon")&&ui.includes("renderPoster")&&ui.includes("renderShowcase")&&ui.includes("packZip"));
-assert.ok(ui.includes("if(!approved||!preview)return;"));
+assert.ok(ui.includes("if(!exportReady||!preview)return;"));
 assert.ok(ui.includes("posterFiles.current[format]")&&ui.includes("posterFiles.current[key]")&&ui.includes("Inspect at 100% (actual pixels)"));
 assert.ok(src.includes("actualBoundingBoxAscent")&&src.includes("actualBoundingBoxDescent")&&src.includes("Invalid template slot"));
 assert.ok(read("src/pages/admin/AdminMediaHub.tsx").includes('<TabsContent value="residence-packs"><ResidencePackStudio'));
@@ -73,3 +73,12 @@ assert.ok(read("src/components/admin/AdminOSCommandBar.tsx").includes("MARKETING
 assert.ok(read("src/pages/admin/AdminCorporateAffairs.tsx").includes("corporateAffairsSection(params)"));
 assert.ok(ui.includes('params.get("residence")')&&ui.includes('params.get("format")')&&ui.includes("void select(requestedId)")&&ui.includes("reviewed.length!==FORMAT_COUNT"));
 console.log("Marketing Studio deep links, four formats, role boundaries, residence actions and approval safeguards passed.");
+
+for(const [iw,ih] of [[1600,900],[900,1600],[100,2000],[2000,100],[512,512]])for(const spec of Object.values(FORMATS))for(const zoom of [1,1.5,2.5])for(const x of [0,.5,1])for(const y of [0,.5,1]){
+ const r=coverRect(iw,ih,0,0,spec.width,spec.height,{x,y,zoom});
+ assert.ok(r.x<=1e-6&&r.y<=1e-6&&r.x+r.w>=spec.width-1e-6&&r.y+r.h>=spec.height-1e-6,"Crop must cover every frame at all zoom/focus extremes");
+ assert.ok(Math.abs(r.w/r.h-iw/ih)<1e-8,"Photo aspect ratio must be preserved");
+}
+assert.deepEqual(normalizeCrop({x:NaN,y:99,zoom:-1}),{x:.5,y:1,zoom:1});
+assert.ok(ui.includes("setCrops(old=>new Map(old)")&&ui.includes("layoutPassed&&reviewed.length===FORMAT_COUNT")&&ui.includes("await validateCanvas(c,spec.width,spec.height)")&&ui.includes("!layoutPassed||Object.keys(posterPreviews)"));
+console.log("540 cover crop geometries, original aspect ratio, independent image controls and export gate passed.");

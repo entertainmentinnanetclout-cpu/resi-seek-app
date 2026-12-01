@@ -1,7 +1,72 @@
 {
-  "version": "approved-chat-reference-20261130",
-  "notes": "Original artwork hashes and measured logical band boundaries; not a claim of pixel equality. Reference PNG/PDF bytes are retained in the separate Golden References archive.",
+  "version": "approved-Berlin-reference-v1.5",
+  "notes": "Latest user-supplied Berlin square and A4 references measured from the supplied images; prior master measurements retained as historical. Instagram and TikTok are derived layouts, not pixel-identical approved references. No photographic parity is claimed.",
   "masters": [
+    {
+      "name": "Berlin Student Living Poster(2).png",
+      "sha256": "c3d8609bd343e66107c29ce5442034a79de152443f6585228734a129fe2facf8",
+      "format": "square",
+      "size": [
+        1254,
+        1254
+      ],
+      "boundaries": [
+        0,
+        104,
+        354,
+        424,
+        605,
+        710,
+        860,
+        1000
+      ]
+    },
+    {
+      "name": "Berlin Student Living Accommodation Poster(1).png",
+      "sha256": "26dbd72a96fba79422b2ae8fadd3ce80f5a49e5442a899b61889655e6338ab1e",
+      "format": "a4",
+      "size": [
+        1055,
+        1491
+      ],
+      "boundaries": [
+        0,
+        149,
+        557,
+        647,
+        919,
+        1062,
+        1248,
+        1414.5161
+      ]
+    }
+  ],
+  "additionalApproved": [
+    {
+      "name": "Villa_Ubuntu_Square.png",
+      "sha256": "5b2fe90b61adbe5c5a86b42711f97d590257ca36fa8334abd904f29cb4b0f910"
+    },
+    {
+      "name": "Berlin_Poster_Square.png",
+      "sha256": "34d3c473f12dd3ba65d0c062212e260fdc534becefdf6a1dca3dbd1d5ab2cf6b"
+    },
+    {
+      "name": "BenRes_Poster_Square.png",
+      "sha256": "e70d57d761ba27004d7c076c91f1e791c3a92c6f0ef0920739f9ddbdf473189b"
+    }
+  ],
+  "font": {
+    "source": "google/fonts/ofl/lato",
+    "license": "OFL-1.1",
+    "identifiedFrom": "Villa_Ubuntu_A4_Print.pdf",
+    "variants": [
+      "Regular",
+      "Bold",
+      "Black"
+    ],
+    "note": "The older PDF also contains Lato Heavy. This renderer maps heavy weights to Black; exact glyph equivalence is not certified."
+  },
+  "historicalMasters": [
     {
       "name": "Tenoseven_Poster_Square.png",
       "sha256": "696e625c73f2f79f247bce32e21b13562025c230d903291c976509684fa92e68",
@@ -80,30 +145,5 @@
         1414.5161
       ]
     }
-  ],
-  "additionalApproved": [
-    {
-      "name": "Villa_Ubuntu_Square.png",
-      "sha256": "5b2fe90b61adbe5c5a86b42711f97d590257ca36fa8334abd904f29cb4b0f910"
-    },
-    {
-      "name": "Berlin_Poster_Square.png",
-      "sha256": "34d3c473f12dd3ba65d0c062212e260fdc534becefdf6a1dca3dbd1d5ab2cf6b"
-    },
-    {
-      "name": "BenRes_Poster_Square.png",
-      "sha256": "e70d57d761ba27004d7c076c91f1e791c3a92c6f0ef0920739f9ddbdf473189b"
-    }
-  ],
-  "font": {
-    "source": "google/fonts/ofl/lato",
-    "license": "OFL-1.1",
-    "identifiedFrom": "Villa_Ubuntu_A4_Print.pdf",
-    "variants": [
-      "Regular",
-      "Bold",
-      "Black"
-    ],
-    "note": "The older PDF also contains Lato Heavy. This renderer maps heavy weights to Black; exact glyph equivalence is not certified."
-  }
+  ]
 }

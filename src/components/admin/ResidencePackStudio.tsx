@@ -6,7 +6,7 @@ import {supabase} from "@/integrations/supabase/client";
 import {a4Pdf,a4VectorTextPdf,png300Dpi} from "@/lib/marketing/printPack";
 import {packZip} from "@/lib/marketing/packZip";
 import {BRAND} from "@/constants/brand";
-import {FORMATS,FORMAT_COUNT,TEMPLATE_VERSION,bands,loadPackFonts,loadPackImage,readLocalImage,renderPoster,renderShowcase,renderSocialSafe,renderPrintSvg,packFontSources,type PrintText,photoQuality,exportPng,type PackData,type PackFormat} from "@/lib/marketing/residencePack";
+import {FORMATS,FORMAT_COUNT,TEMPLATE_VERSION,bands,loadPackFonts,loadPackImage,readLocalImage,renderPoster,renderShowcase,renderSocialSafe,renderPrintSvg,packFontSources,type PrintText,DEFAULT_CROP,normalizeCrop,coverRect,type PhotoCrop,photoQuality,exportPng,type PackData,type PackFormat} from "@/lib/marketing/residencePack";
 
 type Listing={id:string;name:string;city:string|null;canonical_city:string|null;campus:string|null;brand_accent_color:string|null;amenities:string[]|null;room_types:string[]|null;accepts_nsfas:boolean|null;accepts_private:boolean|null;reservations_2027_open:boolean|null;image_url:string|null;cover_image_url:string|null;images:unknown};
 const photoUrl=(v:unknown)=>typeof v==="string"?v: v&&typeof v==="object"&&"url" in v&&typeof v.url==="string"?v.url:"";
@@ -42,7 +42,10 @@ export default function ResidencePackStudio(){
  const [safeGuide,setSafeGuide]=useState(false);
  const [golden,setGolden]=useState<{url:string;name:string;difference:number;exact:boolean;regions:{name:string;difference:number}[];changed:number}|null>(null);
  const goldenUrl=useRef("");
- const [focus,setFocus]=useState({x:.5,y:.5});
+ const [crops,setCrops]=useState<Map<HTMLImageElement,PhotoCrop>>(new Map());
+ const [activePhoto,setActivePhoto]=useState(0);
+ const [layoutPassed,setLayoutPassed]=useState(false);
+ const [showcaseIndex,setShowcaseIndex]=useState(0);
  const [enhance,setEnhance]=useState(false);
  const [fontsLoaded,setFontsLoaded]=useState(false);
  const posterFiles=useRef<Partial<Record<PackFormat,Blob>>>({});
@@ -77,11 +80,11 @@ export default function ResidencePackStudio(){
  useEffect(()=>{if(Object.prototype.hasOwnProperty.call(FORMATS,requestedFormat)){const next=requestedFormat as PackFormat;setFormat(next);setActualSize(false);setApproved(false);if(posterFiles.current[next]){setPreviewKind("poster");setPreview(posterPreviews[next]||"");}}},[requestedFormat]);
  function chooseResidence(id:string){setSearch("");setParams(old=>{const p=new URLSearchParams(old);if(id)p.set("residence",id);else p.delete("residence");return p;},{replace:true});}
  function clearGolden(){if(goldenUrl.current)URL.revokeObjectURL(goldenUrl.current);goldenUrl.current="";setGolden(null);}
- function invalidate(){clearGolden();setReviewed([]);setSafePreview("");safeFile.current=null;posterUrls.current.forEach(URL.revokeObjectURL);posterUrls.current=[];posterFiles.current={};setPosterPreviews({});setActualSize(false);setApproved(false);setPreviewKind("poster");setPreview("");if(previewUrl.current){URL.revokeObjectURL(previewUrl.current);previewUrl.current="";}}
+ function invalidate(){setLayoutPassed(false);clearGolden();setReviewed([]);setSafePreview("");safeFile.current=null;posterUrls.current.forEach(URL.revokeObjectURL);posterUrls.current=[];posterFiles.current={};setPosterPreviews({});setActualSize(false);setApproved(false);setPreviewKind("poster");setPreview("");if(previewUrl.current){URL.revokeObjectURL(previewUrl.current);previewUrl.current="";}}
  function change<K extends keyof typeof initial>(key:K,value:typeof initial[K]){invalidate();setDraft(d=>({...d,[key]:value}));}
  async function select(id:string){
   const current=++runId.current;const r=list.find(x=>x.id===id);
-  setSelected(id);setFocus({x:.5,y:.5});setEnhance(false);setPhotos([]);setPartner(undefined);setError("");setNotice("");invalidate();
+  setSelected(id);setCrops(new Map());setActivePhoto(0);setEnhance(false);setPhotos([]);setPartner(undefined);setError("");setNotice("");invalidate();
   if(!r){setPhotoPending(false);setDraft(initial);return;}
   const amenities=Array.isArray(r.amenities)?Array.from(new Set(r.amenities.filter(a=>typeof a==="string").map(a=>a.trim()).filter(Boolean))):[];
   const roomNames:Record<string,string>={single:"Single",sharing:"Sharing",bachelor:"Bachelor"};
@@ -103,31 +106,39 @@ export default function ResidencePackStudio(){
   try{
    const decoded:HTMLImageElement[]=[];for(const file of Array.from(files)){decoded.push(await readLocalImage(file));if(current!==runId.current)return;}
    if(current!==runId.current)return;
-   if(kind==="partner")setPartner(decoded[0]);else setPhotos(decoded);
+   if(kind==="partner")setPartner(decoded[0]);else{setPhotos(decoded);setCrops(new Map());setActivePhoto(0);}
   }catch(e){if(current===runId.current)setError(e instanceof Error?e.message:"Image upload failed");}
   finally{if(current===runId.current)setPhotoPending(false);}
  }
  function data():PackData{
   if(!row||!logo)throw new Error("Select a residence and load the official ResKonnect logo.");
   if(!fontsLoaded)throw new Error("Approved fonts are not ready.");
-  return {name:row.name,...draft,logo,partner,photos,focus,enhance};
+  return {name:row.name,...draft,logo,partner,photos,crops,enhance};
  }
- function move(i:number){invalidate();setPhotos(old=>[old[i],...old.filter((_,index)=>index!==i)]);}
+ function move(i:number){invalidate();setPhotos(old=>[old[i],...old.filter((_,index)=>index!==i)]);setActivePhoto(0);}
+ const selectedPhoto=photos[activePhoto],activeCrop=normalizeCrop(selectedPhoto?crops.get(selectedPhoto):undefined);
+ function changeCrop(change:Partial<PhotoCrop>){if(!selectedPhoto)return;invalidate();setCrops(old=>new Map(old).set(selectedPhoto,normalizeCrop({...old.get(selectedPhoto),...change})));}
+ const cropSpec=FORMATS[format],cropFrame=selectedPhoto?coverRect(selectedPhoto.naturalWidth,selectedPhoto.naturalHeight,0,0,1000,cropSpec.height/cropSpec.width*1000,activeCrop):null;
+ const exportReady=approved&&layoutPassed&&reviewed.length===FORMAT_COUNT&&Object.keys(posterPreviews).length===FORMAT_COUNT;
+ async function validateCanvas(c:HTMLCanvasElement,w:number,h:number){if(c.width!==w||c.height!==h)throw Error("Export dimensions do not match locked template");const ctx=c.getContext("2d");if(!ctx)throw Error("Canvas unavailable");const pixels=ctx.getImageData(0,0,w,h).data;for(let i=3;i<pixels.length;i+=4)if(pixels[i]!==255)throw Error("Unfilled or transparent artwork detected. Use an opaque original photo.");}
+
  async function showPreview(kind:"poster"|"showcase"="poster",index=0){
   setError("");setBusy(true);
   try{
    const d=data();setApproved(false);setActualSize(false);
    if(kind==="poster"){
     invalidate();const files:Partial<Record<PackFormat,Blob>>={},urls:Partial<Record<PackFormat,string>>={};
-    for(const key of Object.keys(FORMATS) as PackFormat[]){const canvas=renderPoster(d,key);const png=await exportPng(canvas);files[key]=key==="a4"?await png300Dpi(png):png;if(key==="tiktok"){const safe=renderSocialSafe(canvas);try{safeFile.current=await exportPng(safe);}finally{safe.width=1;safe.height=1;}}canvas.width=1;canvas.height=1;}
+    for(const key of Object.keys(FORMATS) as PackFormat[]){const canvas=renderPoster(d,key);await validateCanvas(canvas,FORMATS[key].width,FORMATS[key].height);const png=await exportPng(canvas);files[key]=key==="a4"?await png300Dpi(png):png;if(key==="tiktok"){const safe=renderSocialSafe(canvas);try{safeFile.current=await exportPng(safe);}finally{safe.width=1;safe.height=1;}}canvas.width=1;canvas.height=1;}
+    // Every downloadable showcase format must pass the same geometry and opacity checks.
+    for(let i=0;i<d.photos.length;i++){setProgress("Checking showcase "+(i+1)+" / "+d.photos.length);for(const key of ["original",...Object.keys(FORMATS)] as ("original"|PackFormat)[]){const photo=d.photos[i],spec=key==="original"?{width:photo.naturalWidth,height:photo.naturalHeight}:FORMATS[key];const c=renderShowcase(d,photo,key);try{await validateCanvas(c,spec.width,spec.height);}finally{c.width=1;c.height=1;}}}
     for(const key of Object.keys(FORMATS) as PackFormat[]){const url=URL.createObjectURL(files[key]!);urls[key]=url;posterUrls.current.push(url);}
-    if(safeFile.current){const url=URL.createObjectURL(safeFile.current);posterUrls.current.push(url);setSafePreview(url);}posterFiles.current=files;setPosterPreviews(urls);setPreviewKind("poster");setPreview(urls[format]!);return;
+    if(safeFile.current){const url=URL.createObjectURL(safeFile.current);posterUrls.current.push(url);setSafePreview(url);}posterFiles.current=files;setLayoutPassed(true);setPosterPreviews(urls);setPreviewKind("poster");setPreview(urls[format]!);return;
    }
-   const blob=await exportPng(renderShowcase(d,d.photos[index],format));const url=URL.createObjectURL(blob);setPreviewKind(kind);
+   const showcase=renderShowcase(d,d.photos[index],format);let blob:Blob;try{await validateCanvas(showcase,FORMATS[format].width,FORMATS[format].height);blob=await exportPng(showcase);}finally{showcase.width=1;showcase.height=1;}const url=URL.createObjectURL(blob);setShowcaseIndex(index);setPreviewKind(kind);
    if(previewUrl.current)URL.revokeObjectURL(previewUrl.current);
    previewUrl.current=url;setPreview(url);setApproved(false);
   }catch(e){setError(e instanceof Error?e.message:"Preview failed");}
-  finally{setBusy(false);}
+  finally{setBusy(false);setProgress("");}
  }
  async function compareGolden(file:File|undefined){
   if(!file||!posterFiles.current[format])return;
@@ -150,7 +161,7 @@ export default function ResidencePackStudio(){
   }catch(e){setError(e instanceof Error?e.message:"Reference comparison failed");}finally{setBusy(false);}
  }
  async function downloadPack(){
-  if(!approved||!preview)return;
+  if(!exportReady||!preview)return;
   setBusy(true);setError("");setProgress("Rendering all poster formats…");
   try{
    const d=data();const entries:{name:string;blob:Blob}[]=[];let bytes=0;
@@ -161,9 +172,9 @@ export default function ResidencePackStudio(){
    add("print/a4-vector-text.svg",renderPrintSvg(d));
    if(!safeFile.current)throw Error("Generate social-safe preview first.");add("posters/tiktok-safe.png",safeFile.current);
    add("captions/social-caption.txt",new Blob([d.name+" | "+d.area+"\n"+d.campus+"\n"+d.amenities.join(" · ")+"\n"+d.rooms+" · Subject to availability\n"+(d.funding?d.funding+"\n":"")+(d.reservationsOpen?"2027 reservations open.\n":"View the listing.\n")+"Visit "+BRAND.contact.website+" or WhatsApp/call "+BRAND.contact.phone+".\nPrefer a single room? Join the ResKonnect platform-wide Single Room Waiting List."]));
-   for(let i=0;i<d.photos.length;i++){setProgress("Rendering photo "+(i+1)+" of "+d.photos.length);for(const key of ["original","instagram","tiktok"] as const){const c=renderShowcase(d,d.photos[i],key);add("showcase/"+key+"/photo-"+String(i+1).padStart(2,"0")+".png",await exportPng(c));c.width=1;c.height=1;}}
+   for(let i=0;i<d.photos.length;i++){setProgress("Rendering photo "+(i+1)+" of "+d.photos.length);for(const key of ["original",...Object.keys(FORMATS)] as ("original"|PackFormat)[]){const c=renderShowcase(d,d.photos[i],key);add("showcase/"+key+"/photo-"+String(i+1).padStart(2,"0")+".png",await exportPng(c));c.width=1;c.height=1;}}
    const fileChecks:{file:string;bytes:number;sha256:string}[]=[];for(const e of entries){fileChecks.push({file:e.name,bytes:e.blob.size,sha256:Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await e.blob.arrayBuffer())),b=>b.toString(16).padStart(2,"0")).join("")});}
-   add("manifest.json",new Blob([JSON.stringify({template:TEMPLATE_VERSION,residenceId:row?.id,name:d.name,area:d.area,campus:d.campus,amenities:d.amenities,rooms:d.rooms,reservationsOpen:d.reservationsOpen,formats:FORMATS,sourcePhotoSizes:d.photos.map(p=>[p.naturalWidth,p.naturalHeight]),focus:d.focus,enhancement:d.enhance,review:"Administrator approved rendered previews",print:"A4 lossless raster PDF and embedded-text PDF, 300 DPI PNG, SVG with embedded vector typography and raster photo/artwork layer",photoQuality:Object.fromEntries((Object.keys(FORMATS) as PackFormat[]).map(key=>[key,photoQuality(d,key)])),socialSafe:"Optional conservative inset; original 9:16 master retained",reviewedFormats:reviewed,font:"Bundled Lato Regular/Bold/Black",goldenVisualParity:"Not certified",files:fileChecks,geometry:"Bounded render slots; no clipping accepted"},null,2)],{type:"application/json"}));
+   add("manifest.json",new Blob([JSON.stringify({template:TEMPLATE_VERSION,residenceId:row?.id,name:d.name,area:d.area,campus:d.campus,amenities:d.amenities,rooms:d.rooms,reservationsOpen:d.reservationsOpen,formats:FORMATS,sourcePhotoSizes:d.photos.map(p=>[p.naturalWidth,p.naturalHeight]),crops:d.photos.map(p=>normalizeCrop(d.crops?.get(p))),layoutChecks:"Passed for every poster and showcase format",enhancement:d.enhance,review:"Administrator approved rendered previews",print:"A4 lossless raster PDF and embedded-text PDF, 300 DPI PNG, SVG with embedded vector typography and raster photo/artwork layer",photoQuality:Object.fromEntries((Object.keys(FORMATS) as PackFormat[]).map(key=>[key,photoQuality(d,key)])),socialSafe:"Optional conservative inset; original 9:16 master retained",reviewedFormats:reviewed,font:"Bundled Lato Regular/Bold/Black",goldenVisualParity:"Not certified",files:fileChecks,geometry:"Bounded render slots; no clipping accepted"},null,2)],{type:"application/json"}));
    const blob=await packZip(entries);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=clean(d.name)+"-marketing-pack.zip";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),3000);
   }catch(e){setError(e instanceof Error?e.message:"Pack export failed");}finally{setBusy(false);setProgress("");}
  }
@@ -173,14 +184,14 @@ export default function ResidencePackStudio(){
  }
  function saveBlob(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=clean(row?.name||"residence")+"-"+name;a.click();window.setTimeout(()=>URL.revokeObjectURL(url),3000);}
  async function vectorPdf(){const labels:PrintText[]=[];const canvas=renderPoster(data(),"a4",labels);try{return await a4VectorTextPdf(canvas,labels,packFontSources());}finally{canvas.width=1;canvas.height=1;}}
- async function downloadVectorPdf(){if(!approved||busy)return;setBusy(true);setError("");try{saveBlob(await vectorPdf(),"A4-embedded-text.pdf");}catch(e){setError(e instanceof Error?e.message:"Embedded-text PDF failed");}finally{setBusy(false);}}
- function downloadSvg(){if(!approved)return;try{saveBlob(renderPrintSvg(data()),"A4-vector-text.svg");}catch(e){setError(e instanceof Error?e.message:"SVG export failed");}}
+ async function downloadVectorPdf(){if(!exportReady||busy)return;setBusy(true);setError("");try{saveBlob(await vectorPdf(),"A4-embedded-text.pdf");}catch(e){setError(e instanceof Error?e.message:"Embedded-text PDF failed");}finally{setBusy(false);}}
+ function downloadSvg(){if(!exportReady)return;try{saveBlob(renderPrintSvg(data()),"A4-vector-text.svg");}catch(e){setError(e instanceof Error?e.message:"SVG export failed");}}
  async function downloadPrint(){
-  if(!approved||!posterFiles.current.a4)return;
+  if(!exportReady||!posterFiles.current.a4)return;
   setBusy(true);setError("");try{const pdf=await printPdf();const url=URL.createObjectURL(pdf);const a=document.createElement("a");a.href=url;a.download=clean(row?.name||"residence")+"-A4-print.pdf";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),3000);}catch(e){setError(e instanceof Error?e.message:"Print failed");}finally{setBusy(false);}
  }
  async function download(kind:"poster"|"showcase",index=0,showcaseFormat:"original"|PackFormat="original"){
-  if(!approved||!preview)return;
+  if(!exportReady||!preview)return;
   setError("");setBusy(true);
   try{
    const d=data();const blob=kind==="poster"?posterFiles.current[format]:await exportPng(renderShowcase(d,d.photos[index],showcaseFormat));if(!blob)throw new Error("Generate the poster preview first.");const url=URL.createObjectURL(blob);
@@ -207,20 +218,26 @@ export default function ResidencePackStudio(){
      <label className="space-y-1 text-sm">Optional official residence logo<input type="file" className={field} accept="image/png,image/jpeg,image/webp" onChange={e=>void upload(e.target.files,"partner")}/></label>
     </div>
     {partner&&<div className="flex items-center gap-3"><img src={partner.src} alt="Residence logo" className="max-h-20 max-w-32 object-contain"/><Button variant="outline" size="sm" onClick={()=>{invalidate();setPartner(undefined);}}>Use residence name instead</Button></div>}
-    <p className="text-sm font-semibold">Photo order · Select a photograph to make it the main visual</p>
-    <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{photos.map((p,i)=><button type="button" key={i} onClick={()=>move(i)} className="overflow-hidden rounded-md border text-xs"><img src={p.src} alt={"Photo "+(i+1)} className="aspect-square w-full object-cover"/><span>{i===0?"Main photo":"Photo "+(i+1)} · {p.naturalWidth}×{p.naturalHeight}</span></button>)}</div>
-    <div className="grid gap-3 sm:grid-cols-2 rounded-lg border p-3">
-     <label className="space-y-1 text-sm">Main photo horizontal focus<input className="w-full" type="range" min="0" max="1" step=".05" value={focus.x} onChange={e=>{invalidate();setFocus(old=>({...old,x:Number(e.target.value)}));}}/></label>
-     <label className="space-y-1 text-sm">Main photo vertical focus<input className="w-full" type="range" min="0" max="1" step=".05" value={focus.y} onChange={e=>{invalidate();setFocus(old=>({...old,y:Number(e.target.value)}));}}/></label>
-     <label className="flex gap-2 text-sm"><input type="checkbox" checked={enhance} onChange={e=>{invalidate();setEnhance(e.target.checked);}}/>Optional subtle brightness and contrast correction (original files remain unchanged)</label>
-     <Button size="sm" variant="outline" onClick={()=>{invalidate();setFocus({x:.5,y:.5});setEnhance(false);}}>Reset photo processing</Button>
-    </div>
+    <p className="text-sm font-semibold">Photo editor · Select any photograph to adjust its crop</p>
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{photos.map((p,i)=><button type="button" key={i} onClick={()=>setActivePhoto(i)} aria-pressed={i===activePhoto} className={"overflow-hidden rounded-md border text-xs "+(i===activePhoto?"ring-2 ring-primary":"")}><img src={p.src} alt={"Photo "+(i+1)} className="aspect-square w-full object-cover"/><span>{i===0?"Main photo":"Photo "+(i+1)} · {p.naturalWidth}×{p.naturalHeight}</span></button>)}</div>
+    {selectedPhoto&&cropFrame&&<div className="grid gap-4 rounded-xl border p-3 md:grid-cols-2">
+     <div className="space-y-2"><p className="text-sm font-semibold">Live crop · Photo {activePhoto+1} · {FORMATS[format].label}</p><div className="relative mx-auto max-w-[320px] overflow-hidden rounded border" style={{aspectRatio:cropSpec.width+"/"+cropSpec.height}}><img src={selectedPhoto.src} alt="Live edge to edge showcase crop" className="absolute max-w-none" style={{left:(cropFrame.x/10)+"%",top:(cropFrame.y/(cropSpec.height/cropSpec.width*10))+"%",width:(cropFrame.w/10)+"%",height:(cropFrame.h/(cropSpec.height/cropSpec.width*10))+"%"}}/></div><p className="text-xs text-muted-foreground">This is the showcase frame. Poster hero and gallery frames use the same crop settings with their own proportions.</p></div>
+     <div className="space-y-3">
+      <Button size="sm" variant="outline" disabled={activePhoto===0} onClick={()=>move(activePhoto)}>Make main photograph</Button>
+      <label className="block space-y-1 text-sm">Zoom · {activeCrop.zoom.toFixed(2)}×<input className="w-full" type="range" min="1" max="2.5" step=".05" value={activeCrop.zoom} onChange={e=>changeCrop({zoom:Number(e.target.value)})}/></label>
+      <label className="block space-y-1 text-sm">Horizontal focus · {Math.round(activeCrop.x*100)}%<input className="w-full" type="range" min="0" max="1" step=".01" value={activeCrop.x} onChange={e=>changeCrop({x:Number(e.target.value)})}/></label>
+      <label className="block space-y-1 text-sm">Vertical focus · {Math.round(activeCrop.y*100)}%<input className="w-full" type="range" min="0" max="1" step=".01" value={activeCrop.y} onChange={e=>changeCrop({y:Number(e.target.value)})}/></label>
+      <Button size="sm" variant="outline" onClick={()=>changeCrop(DEFAULT_CROP)}>Reset selected crop</Button>
+      <label className="flex gap-2 text-sm"><input type="checkbox" checked={enhance} onChange={e=>{invalidate();setEnhance(e.target.checked);}}/>Optional subtle brightness and contrast correction</label>
+      <Button size="sm" variant="outline" onClick={()=>{invalidate();setCrops(new Map());setEnhance(false);}}>Reset all photo crops</Button>
+     </div>
+    </div>}
     {photos.some(p=>Math.min(p.naturalWidth,p.naturalHeight)<1080)&&<p className="text-xs text-amber-700">Some original photos are below 1080 px on their short edge. Export sizing does not add native photographic detail.</p>}
     <label className="block space-y-1 text-sm">Export format<select className={field} value={format} onChange={e=>{const next=e.target.value as PackFormat;clearGolden();setFormat(next);setActualSize(false);setApproved(false);if(posterPreviews[next]){setPreviewKind("poster");setPreview(posterPreviews[next]!);}else setPreview("");}}>{Object.entries(FORMATS).map(([k,v])=><option key={k} value={k}>{v.label} — {v.width}×{v.height}</option>)}</select></label>
     <Button className="w-full sm:w-auto" onClick={()=>void showPreview()} disabled={!logo||!fontsLoaded||photos.length<3}>Generate marketing previews</Button>
     {photos.length<3&&<p className="text-xs text-muted-foreground">At least three original photos are needed. Upload missing photos above.</p>}
     {photos.length>0&&<div className="flex flex-wrap gap-2">{photos.map((_,i)=><Button key={i} size="sm" variant="outline" onClick={()=>void showPreview("showcase",i)}>Preview showcase {i+1}</Button>)}</div>}
-    <p className="text-xs text-muted-foreground">Exports retain original photo detail; enlarging a low-resolution photo does not create native 4K detail. Social showcase exports preserve the full frame with navy margins where needed.</p>
+    <p className="text-xs text-muted-foreground">Exports retain original photo detail; enlarging a low-resolution photo does not create native 4K detail. Every photo frame uses edge to edge cover fitting. Original proportions are preserved without stretching; cropped edges can be adjusted using the controls above.</p>
    </>}
   </fieldset>
   {photoPending&&<p role="status">Loading original images…</p>}{progress&&<p role="status">{progress}</p>}
@@ -229,13 +246,14 @@ export default function ResidencePackStudio(){
   {preview&&<div className="space-y-3 min-w-0">
     {Object.keys(posterPreviews).length===FORMAT_COUNT&&<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{(Object.keys(FORMATS) as PackFormat[]).map(key=><button key={key} type="button" disabled={busy} onClick={()=>{clearGolden();setFormat(key);setPreviewKind("poster");setPreview(posterPreviews[key]!);setActualSize(false);setApproved(false);}} className="min-w-0 rounded-lg border p-2 text-left"><div className="flex h-[230px] items-end justify-center bg-muted/40 p-2"><img src={posterPreviews[key]} alt={FORMATS[key].label+" rendered export"} width={FORMATS[key].width} height={FORMATS[key].height} className="block h-auto w-auto max-h-full max-w-full object-contain" /></div><p className="mt-2 text-sm font-semibold">{FORMATS[key].label}</p><p className="text-xs text-muted-foreground">{FORMATS[key].width} × {FORMATS[key].height}</p><p className="mt-1 text-xs font-semibold">{reviewed.includes(key)?"Reviewed":"Needs review"}{format===key?" · Selected":""}</p></button>)}</div>}
     <div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={()=>setActualSize(v=>!v)}>{actualSize?"Fit to screen":"Inspect at 100% (actual pixels)"}</Button><span className="text-xs text-muted-foreground">{FORMATS[format].width} × {FORMATS[format].height} px · Exact rendered PNG</span>{format==="tiktok"&&<label className="flex gap-2 text-xs"><input type="checkbox" checked={safeGuide} onChange={e=>setSafeGuide(e.target.checked)}/>Show approximate TikTok interface zones</label>}</div>
-    <div className="max-w-full overflow-auto rounded-lg border bg-muted/40 p-3" style={{maxHeight:actualSize?720:undefined}}><div className="relative mx-auto" style={{width:actualSize?FORMATS[format].width:"fit-content",maxWidth:actualSize?"none":"100%"}}><img alt={previewKind==="poster"?"Poster export preview":"Showcase export preview"} src={preview} width={FORMATS[format].width} height={FORMATS[format].height} style={actualSize?{width:FORMATS[format].width,height:FORMATS[format].height,maxWidth:"none",maxHeight:"none"}:{width:"auto",height:"auto",maxWidth:"100%",maxHeight:680,margin:"0 auto"}} className="block object-contain"/>{format==="tiktok"&&safeGuide&&<div className="pointer-events-none absolute inset-0" aria-hidden="true"><div className="absolute inset-x-0 top-0 h-[10%] border-b border-dashed border-white bg-black/25"/><div className="absolute inset-y-0 right-0 w-[18%] border-l border-dashed border-white bg-black/25"/><div className="absolute inset-x-0 bottom-0 h-[22%] border-t border-dashed border-white bg-black/25"/></div>}</div></div>
+    <div className="max-w-full overflow-auto rounded-lg border bg-muted/40 p-3" style={{maxHeight:actualSize?720:undefined}}><div className="relative mx-auto" style={{width:actualSize?FORMATS[format].width:"fit-content",maxWidth:actualSize?"none":"100%"}}><img alt={previewKind==="poster"?"Poster export preview":"Showcase export preview "+(showcaseIndex+1)} src={preview} width={FORMATS[format].width} height={FORMATS[format].height} style={actualSize?{width:FORMATS[format].width,height:FORMATS[format].height,maxWidth:"none",maxHeight:"none"}:{width:"auto",height:"auto",maxWidth:"100%",maxHeight:680,margin:"0 auto"}} className="block object-contain"/>{format==="tiktok"&&safeGuide&&<div className="pointer-events-none absolute inset-0" aria-hidden="true"><div className="absolute inset-x-0 top-0 h-[10%] border-b border-dashed border-white bg-black/25"/><div className="absolute inset-y-0 right-0 w-[18%] border-l border-dashed border-white bg-black/25"/><div className="absolute inset-x-0 bottom-0 h-[22%] border-t border-dashed border-white bg-black/25"/></div>}</div></div>
     {previewKind==="poster"&&<div className="rounded-lg border p-3 space-y-2"><h3 className="font-semibold">Golden reference comparison</h3><p className="text-xs text-muted-foreground">Compare the same residence and format to an original approved artwork. A different residence or photo naturally changes the pixels. The score is a diagnostic, not a certification.</p><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>void compareGolden(e.target.files?.[0])}/>{golden&&<><div className="grid grid-cols-2 gap-2"><div><p className="text-xs font-semibold">Original reference</p><img className="w-full h-auto" src={golden.url} alt="Original golden reference"/></div><div><p className="text-xs font-semibold">Current export</p><img className="w-full h-auto" src={posterPreviews[format]} alt="Current rendered poster"/></div></div><p className="text-sm">{golden.name} · {golden.difference.toFixed(3)}% mean pixel-channel difference · {golden.exact?"Exact pixel match":"Not pixel-identical"}</p><p className="text-xs text-muted-foreground">{golden.changed.toFixed(2)}% of pixels differ by more than 12/255 in at least one channel. Compression, fonts and different photos may affect results.</p><div className="grid gap-1 sm:grid-cols-2">{golden.regions.map(r=><div key={r.name} className="flex justify-between gap-2 text-xs rounded border px-2 py-1"><span>{r.name}</span><span>{r.difference.toFixed(3)}%</span></div>)}</div></>}</div>}
     {previewKind==="poster"&&<div className="rounded-lg border p-3 space-y-2"><h3 className="font-semibold">Format quality review</h3><p className="text-xs text-muted-foreground">Inspect each actual export individually before approving. Photo resolution estimates reflect the cropped image slot, not just the output canvas.</p>{row&&logo&&photos.length>=3&&<div className="text-xs space-y-1">{photoQuality(data(),format).map(q=><p key={q.photo} className={q.upscale>1.25?"text-amber-700":""}>Photo {q.photo} · {q.source.join(" × ")} px · {q.upscale.toFixed(2)}× scaling{q.effectiveDpi!==null?" · ~"+q.effectiveDpi+" effective DPI":""}{q.upscale>1.25?" — original detail may be limited":""}</p>)}</div>}<Button size="sm" variant="outline" disabled={busy||!posterFiles.current[format]} onClick={()=>{setReviewed(old=>old.includes(format)?old:[...old,format]);setApproved(false);}}>Mark {FORMATS[format].label} reviewed</Button><p className="text-xs">{reviewed.length} / {FORMAT_COUNT} master formats reviewed</p></div>}
-    {safePreview&&<details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold text-sm">Optional 9:16 interface-safe variant</summary><p className="text-xs text-muted-foreground mt-2">The full master is inset into a conservative viewing area. Platform interface layouts vary; the original master is unchanged.</p><img src={safePreview} alt="Actual social-safe export" className="mx-auto max-h-[600px] max-w-full object-contain mt-2"/><Button size="sm" variant="outline" disabled={!approved||busy} onClick={()=>safeFile.current&&saveBlob(safeFile.current,"tiktok-safe.png")}>Download safe variant</Button></details>}
-    <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={approved} disabled={busy||Object.keys(posterPreviews).length!==FORMAT_COUNT||reviewed.length!==FORMAT_COUNT} onChange={e=>setApproved(e.target.checked)}/>I reviewed all four poster previews and the showcase design, and verified logos, photos, area, campus and amenities. Approve this pack for export.</label>
-    <div className="flex flex-wrap gap-2 rounded-xl border bg-muted/25 p-3" aria-label="Marketing export tools"><Button disabled={!approved||busy} onClick={()=>void downloadPack()}>Download complete marketing ZIP</Button><Button variant="outline" disabled={!approved||busy} onClick={()=>void download("poster")}>Download poster PNG</Button><Button variant="outline" disabled={!approved||busy} onClick={()=>void downloadPrint()}>A4 print PDF</Button><Button variant="outline" disabled={!approved||busy} onClick={downloadSvg}>A4 vector-text SVG</Button><Button variant="outline" disabled={!approved||busy} onClick={()=>void downloadVectorPdf()}>A4 embedded-text PDF</Button></div><p className="text-xs text-muted-foreground">The lossless PDF preserves the approved PNG pixels. The additional embedded-text PDF and SVG use scalable typography over the raster artwork; compare them before print. PNG contains 300 DPI metadata. The optional social-safe PNG is included separately.</p>
-    <div className="space-y-2"><h3 className="font-semibold">Individual showcase exports</h3>{photos.map((_,i)=><div key={i} className="flex flex-wrap items-center gap-2"><span className="text-sm">Photo {i+1}</span><Button size="sm" variant="outline" disabled={!approved||busy} onClick={()=>void download("showcase",i)}>Original</Button><Button size="sm" variant="outline" disabled={!approved||busy} onClick={()=>void download("showcase",i,format)}>{FORMATS[format].label}</Button></div>)}</div>
+    {safePreview&&<details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold text-sm">Optional 9:16 interface-safe variant</summary><p className="text-xs text-muted-foreground mt-2">The full master is inset into a conservative viewing area. Platform interface layouts vary; the original master is unchanged.</p><img src={safePreview} alt="Actual social-safe export" className="mx-auto max-h-[600px] max-w-full object-contain mt-2"/><Button size="sm" variant="outline" disabled={!exportReady||busy} onClick={()=>safeFile.current&&saveBlob(safeFile.current,"tiktok-safe.png")}>Download safe variant</Button></details>}
+    <p role="status" className="text-sm font-semibold">{layoutPassed?"Layout checks passed · all poster and showcase dimensions and opacity verified":"Export locked · generate all previews to complete automatic layout checks"}</p>
+    <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={approved} disabled={busy||!layoutPassed||Object.keys(posterPreviews).length!==FORMAT_COUNT||reviewed.length!==FORMAT_COUNT} onChange={e=>setApproved(e.target.checked)}/>I reviewed all four poster previews and the showcase design, and verified logos, photos, area, campus and amenities. Approve this pack for export.</label>
+    <div className="flex flex-wrap gap-2 rounded-xl border bg-muted/25 p-3" aria-label="Marketing export tools"><Button disabled={!exportReady||busy} onClick={()=>void downloadPack()}>Download complete marketing ZIP</Button><Button variant="outline" disabled={!exportReady||busy} onClick={()=>void download("poster")}>Download poster PNG</Button><Button variant="outline" disabled={!exportReady||busy} onClick={()=>void downloadPrint()}>A4 print PDF</Button><Button variant="outline" disabled={!exportReady||busy} onClick={downloadSvg}>A4 vector-text SVG</Button><Button variant="outline" disabled={!exportReady||busy} onClick={()=>void downloadVectorPdf()}>A4 embedded-text PDF</Button></div><p className="text-xs text-muted-foreground">The lossless PDF preserves the approved PNG pixels. The additional embedded-text PDF and SVG use scalable typography over the raster artwork; compare them before print. PNG contains 300 DPI metadata. The optional social-safe PNG is included separately.</p>
+    <div className="space-y-2"><h3 className="font-semibold">Individual showcase exports</h3>{photos.map((_,i)=><div key={i} className="flex flex-wrap items-center gap-2"><span className="text-sm">Photo {i+1}</span><Button size="sm" variant="outline" disabled={!exportReady||busy} onClick={()=>void download("showcase",i)}>Original</Button><Button size="sm" variant="outline" disabled={!exportReady||busy} onClick={()=>void download("showcase",i,format)}>{FORMATS[format].label}</Button></div>)}</div>
   </div>}
  </section>;
 }

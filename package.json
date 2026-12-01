@@ -79,7 +79,7 @@
     "react-helmet-async": "^2.0.5",
     "react-hook-form": "^7.61.1",
     "react-resizable-panels": "^2.1.9",
-    "react-router-dom": "^7.18.3",
+    "react-router-dom": "7.18.5",
     "recharts": "^2.15.4",
     "sonner": "^1.7.4",
     "tailwind-merge": "^2.6.0",
@@ -114,13 +114,14 @@
       "postcss-selector-parser": "6.1.5"
     },
     "sucrase": {
-      "glob": "14.0.3"
+      "glob": "14.0.6"
     },
     "workbox-build": {
-      "glob": "14.0.3"
+      "glob": "14.0.6"
     },
     "@typescript-eslint/typescript-estree": {
       "minimatch": "11.0.1"
-    }
+    },
+    "cross-spawn": "7.1.0"
   }
 }
