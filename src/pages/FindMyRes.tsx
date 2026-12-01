@@ -33,6 +33,9 @@ import { AccreditationCTA } from "@/components/findmyres/AccreditationCTA";
 import { AudienceSelector, type AudienceKey } from "@/components/findmyres/AudienceSelector";
 import PremiumResidenceShowcase from "@/components/findmyres/PremiumResidenceShowcase";
 import MonthlyTopThree from "@/components/findmyres/MonthlyTopThree";
+import {useCampusTravelBatch} from "@/hooks/useCampusTravelBatch";
+import {campuses} from "@/lib/khanyisaChatSearch";
+import {TravelAttribution} from "@/components/findmyres/CampusTravelPanel";
 import ResidenceDiscoveryCard from "@/components/findmyres/ResidenceDiscoveryCard";
 import VisualPageBlock from "@/components/admin/VisualPageBlock";
 import {useVisualPageSections} from "@/hooks/useVisualPageSections";
@@ -231,8 +234,10 @@ const FindMyRes = () => {
 
   // Marketplace stays curated even when a search returns only directory records.
   const promotedMatches=filters.sortBy==="match"?sortResidencesForDiscovery(filteredResidences.filter(isPromotedResidence)):filteredResidences.filter(isPromotedResidence);
+  const campusTravel=useCampusTravelBatch();
   const mainResults=promotedMatches;
-  const visibleResidences=mainResults.slice(0,visibleCount);
+  const rankedResults=campusTravel.key&&filters.sortBy==="distance"?[...mainResults].sort(campusTravel.rank):mainResults;
+  const visibleResidences=rankedResults.slice(0,visibleCount);
   const hasMore=visibleCount<mainResults.length;
   const nearbyMatches=closestResidences.filter(isPromotedResidence);
 
@@ -394,7 +399,7 @@ const FindMyRes = () => {
                       <SelectItem value="match">Best Match</SelectItem>
                       <SelectItem value="price-asc">Price: Low to High</SelectItem>
                       <SelectItem value="price-desc">Price: High to Low</SelectItem>
-                      <SelectItem value="distance">Nearest First</SelectItem>
+                      <SelectItem value="distance">{campusTravel.key?"Verified campus proximity":"Reported distance"}</SelectItem>
                       <SelectItem value="availability">Most Available</SelectItem>
                       <SelectItem value="recent">Recently Updated</SelectItem>
                     </SelectContent>
@@ -409,6 +414,7 @@ const FindMyRes = () => {
                 ))}
               </div>
 
+              <div className="mb-5 space-y-2 rounded-2xl border bg-card p-3 text-card-foreground"><p className="text-sm font-semibold">Campus distance intelligence</p><p className="text-xs text-muted-foreground">Compare actual road, walking and cycling routes to your chosen campus. Up to eight residences per check.</p><div className="flex flex-wrap items-center gap-2"><select aria-label="Choose campus for residence comparison" value={campusTravel.key} onChange={e=>campusTravel.selectCampus(e.target.value)} className="min-w-0 max-w-full flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground"><option value="">Choose your campus</option>{campuses.map(c=><option key={c[0]} value={c[0]}>{c[1]}</option>)}</select><select aria-label="Travel ranking mode" value={campusTravel.mode} onChange={e=>campusTravel.setMode(e.target.value as "drive"|"walk"|"bike")} className="rounded-lg border border-input bg-background px-2 py-2 text-xs text-foreground"><option value="walk">Walking</option><option value="drive">Driving</option><option value="bike">Cycling</option></select>{campusTravel.signedIn?<Button type="button" size="sm" disabled={!campusTravel.key||campusTravel.busy||!visibleResidences.some(r=>!campusTravel.checked.includes(r.id))} onClick={()=>{updateFilter("sortBy","distance");void campusTravel.compare(visibleResidences.map(r=>r.id));}}>{campusTravel.busy?"Checking…":"Compare campus routes"}</Button>:<Link to="/auth?returnTo=%2Ffindmyres" className="text-xs font-semibold text-primary underline">Sign in to compare</Link>}</div>{campusTravel.note&&<p role="status" className="text-xs text-muted-foreground">{campusTravel.note}</p>}{campusTravel.checked.length>0&&<TravelAttribution/>}</div>
               {/* Results Grid */}
               {loading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -476,11 +482,11 @@ const FindMyRes = () => {
                 <>
                   <div className={"rk-stagger-list rk-layout-morph "+(listingStyle==="list"?"grid grid-cols-1 gap-3":"grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4")}>
                     {visibleResidences.map((residence) => (
-                      listingStyle==="details"?<ResidencePropertyCard key={residence.id} residence={residence} onApply={handleApply}
+                      listingStyle==="details"?<ResidencePropertyCard key={residence.id} residence={residence} onApply={handleApply} travel={campusTravel.display(residence.id)}
                         rating={livingSignals.ratings[residence.id]} accredited={livingSignals.accreditedIds.has(residence.id)}
                         nsfasAccredited={livingSignals.nsfasAccreditedIds.has(residence.id)}
                         matchScore={hasActiveFilters ? residence._matchScore : undefined}/>:
-                      <ResidenceDiscoveryCard key={residence.id} residence={residence} layout={listingStyle==="list"?"horizontal":"compact"}
+                      <ResidenceDiscoveryCard key={residence.id} residence={residence} layout={listingStyle==="list"?"horizontal":"compact"} travel={campusTravel.display(residence.id)}
                         rating={livingSignals.ratings[residence.id]}
                         accredited={livingSignals.accreditedIds.has(residence.id)}
                         nsfasAccredited={livingSignals.nsfasAccreditedIds.has(residence.id)}/>
