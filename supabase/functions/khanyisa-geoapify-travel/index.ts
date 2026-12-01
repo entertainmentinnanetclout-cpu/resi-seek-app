@@ -1,0 +1,125 @@
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2.79.0";
+const env=(k:string)=>Deno.env.get(k)||"";
+const apiKey=env("GEOAPIFY_API_KEY");
+const allowed=new Set(["https://www.reskonnect.org","https://reskonnect.org","capacitor://localhost","http://localhost","http://localhost:5173"]);
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const campusKey=/^(tut|tnc|tsc)-[a-z0-9-]+$/;
+const norm=(v:unknown)=>String(v||"").normalize("NFKC").toLowerCase().replace(/\b(st|str)\b/g,"street").replace(/\brd\b/g,"road").replace(/\bave\b/g,"avenue").replace(/[^a-z0-9]+/g," ").trim();
+const valid=(lat:number,lng:number)=>Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=-35&&lat<=-22&&lng>=16&&lng<=33;
+const safeAddress=(value:unknown)=>{const s=String(value||"").trim();return s.length>=12&&s.length<=300&&!/@|https?:\/\/|\b(?:whatsapp|contact|tel:|email)\b|(?:\+27|0)[\s-]*\d(?:[\s-]*\d){8,}/i.test(s)?s:null;};
+
+type Point={lat:number,lng:number};
+type Mode="drive"|"walk"|"bicycle";
+function providerError(status:number){return status===401||status===403?"key_restricted_or_invalid":status===429?"quota_or_rate_limit":status>=500?"provider_unavailable":"provider_http_"+status;}
+async function geocodeResults(address:string,locality:string){
+ const url=new URL("https://api.geoapify.com/v1/geocode/search");
+ url.searchParams.set("text",[address,locality,"South Africa"].filter(Boolean).join(", "));
+ url.searchParams.set("filter","countrycode:za");url.searchParams.set("bias","countrycode:none");
+ url.searchParams.set("format","json");url.searchParams.set("limit","5");url.searchParams.set("apiKey",apiKey);
+ const resp=await fetch(url,{signal:AbortSignal.timeout(9000),redirect:"error"});
+ if(!resp.ok)throw Error(providerError(resp.status));
+ const body=await resp.json();if(!Array.isArray(body.results))throw Error("invalid_geocoder_response");return body.results;
+}
+async function geocode(address:string,locality:string):Promise<Point|null>{
+ const results=await geocodeResults(address,locality);
+ const number=address.match(/^\s*(\d+[a-z]?)\b/i)?.[1]?.toLowerCase();
+ const rows=results.filter((r:any)=>{
+  const street=norm(r.street),areas=norm([r.city,r.town,r.village,r.suburb,r.district,r.county,r.municipality].filter(Boolean).join(" "));
+  return r.country_code==="za"&&valid(r.lat,r.lon)&&["building","amenity"].includes(r.result_type)&&!!number&&String(r.housenumber||"").toLowerCase()===number&&street.length>=4&&norm(address).includes(street)&&(!locality||areas.includes(norm(locality)))&&Number(r.rank?.confidence)>=0.95&&["full_match","match_by_building"].includes(r.rank?.match_type)&&Number(r.rank?.confidence_building_level??1)>=0.95;
+ });
+ const distinct=[...new Map(rows.map((r:any)=>[r.lat+","+r.lon,r])).values()] as any[];
+ if(distinct.length!==1)return null;
+ return {lat:distinct[0].lat,lng:distinct[0].lon};
+}
+async function matrix(origins:{id:string,point:Point}[],dest:Point,mode:Mode){
+ const url=new URL("https://api.geoapify.com/v1/routematrix");url.searchParams.set("apiKey",apiKey);
+ const resp=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode,sources:origins.map(o=>({location:[o.point.lng,o.point.lat]})),targets:[{location:[dest.lng,dest.lat]}]}),signal:AbortSignal.timeout(11000),redirect:"error"});
+ if(!resp.ok)throw Error(providerError(resp.status));
+ const body=await resp.json();const grid=body.source_to_target;
+ if(!Array.isArray(grid))throw Error("invalid_matrix_response");
+ const result=new Map<string,number>();
+ for(let i=0;i<grid.length;i++){
+  const cell=grid[i]?.[0];const idx=cell?.source_index??i;
+  if(Number.isInteger(idx)&&origins[idx]&&(cell?.target_index??0)===0&&typeof cell.distance==="number"&&Number.isFinite(cell.distance)&&cell.distance>0&&typeof cell.time==="number"&&Number.isFinite(cell.time)&&cell.time>0)result.set(origins[idx].id,cell.distance);
+ }
+ return result;
+}
+const category=(r:PromiseSettledResult<Map<string,number>>)=>r.status==="fulfilled"?(r.value.has("public_campus")?"passed":"no_route"):(String(r.reason?.message||"").match(/^(key_restricted_or_invalid|quota_or_rate_limit|provider_unavailable|provider_http_\d+|invalid_matrix_response)$/)?.[0]||"request_failed");
+Deno.serve(async(req)=>{
+ const origin=req.headers.get("origin")||"";
+ const preview=/^https:\/\/resi-seek(?:-[a-z0-9-]+)?-entertainmentinnanetclout-8125s-projects\.vercel\.app$/.test(origin);
+ const cors={"Access-Control-Allow-Origin":allowed.has(origin)||preview?origin:"https://www.reskonnect.org","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin","Cache-Control":"private, no-store"};
+ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+ if(req.method!=="POST")return json({error:"Method not allowed"},405);
+ if(origin&&!allowed.has(origin)&&!preview)return json({error:"Origin not allowed"},403);
+ const token=req.headers.get("authorization")?.replace(/^Bearer\s+/i,"")||"";
+ const db=createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
+
+ // Restricted operational smoke test; only public campus addresses and boolean results.
+ const auditToken=req.headers.get("x-resmap-cron-token")||"";
+ if(auditToken){
+  const secret=await db.from("adminos_scheduler_secrets").select("secret_value").eq("secret_key","resmap_geocode_worker").maybeSingle();
+  const expected=String(secret.data?.secret_value||"");
+  let diff=auditToken.length^expected.length;
+  for(let i=0;i<expected.length;i++)diff|=(auditToken.charCodeAt(i)||0)^expected.charCodeAt(i);
+  if(!expected||diff!==0)return json({error:"Unauthorized"},401);
+  const b=await req.json().catch(()=>({}));
+  if(b.action!=="provider_audit")return json({error:"Unsupported action"},400);
+  if(!apiKey)return json({provider:"Geoapify",key_configured:false,geocoding:"not_configured",driving:"not_configured",walking:"not_configured",cycling:"not_configured"});
+  const result={provider:"Geoapify",key_configured:true,geocoding:"failed",driving:"failed",walking:"failed",cycling:"failed",property_level_geocoding:"not_tested"};
+  try{
+   const rows=await geocodeResults("24 Du Toit Street, Pretoria, Gauteng","");
+   result.geocoding=rows.some((r:any)=>r.country_code==="za"&&valid(r.lat,r.lon))?"passed":"no_result";
+   result.property_level_geocoding=await geocode("24 Du Toit Street, Pretoria, Gauteng","Pretoria")?"passed":"review_required";
+  }catch(e){result.geocoding=String((e as Error).message).match(/^(key_restricted_or_invalid|quota_or_rate_limit|provider_unavailable|provider_http_\d+|invalid_geocoder_response)$/)?.[0]||"request_failed";}
+  try{
+   const c=await db.from("resmap_campuses").select("campus_key,latitude,longitude").in("campus_key",["tut-pretoria","tut-arts"]);
+   const a=c.data?.find(x=>x.campus_key==="tut-pretoria"),b=c.data?.find(x=>x.campus_key==="tut-arts");
+   if(a&&b&&valid(a.latitude,a.longitude)&&valid(b.latitude,b.longitude)){
+    const origins=[{id:"public_campus",point:{lat:a.latitude,lng:a.longitude}}],dest={lat:b.latitude,lng:b.longitude};
+    const r=await Promise.allSettled([matrix(origins,dest,"drive"),matrix(origins,dest,"walk"),matrix(origins,dest,"bicycle")]);
+    result.driving=category(r[0]);result.walking=category(r[1]);result.cycling=category(r[2]);
+   }
+  }catch{/* Return categories only. */}
+  return json(result);
+ }
+ const auth=await db.auth.getUser(token);
+ if(auth.error||!auth.data.user||auth.data.user.is_anonymous)return json({error:"Sign in required"},401);
+ if(!apiKey)return json({status:"provider_not_configured",rows:[]});
+ try{
+  const body=await req.json();
+  const ids=Array.isArray(body.ids)?[...new Set(body.ids.map(String))]:[];
+  if(ids.length<1||ids.length>8||ids.some(id=>!uuid.test(id))||!campusKey.test(String(body.campus_key)))return json({error:"Choose a campus and up to eight residences"},400);
+  const budget=await db.rpc("rk_khanyisa_google_reserve",{p_user:auth.data.user.id});
+  if(budget.error||budget.data!==true)return json({status:"daily_limit",rows:[]});
+  const [campus,properties]=await Promise.all([
+   db.from("resmap_campuses").select("id,latitude,longitude,geocode_source,address").eq("campus_key",body.campus_key).eq("is_active",true).maybeSingle(),
+   db.from("residences").select("id,canonical_address,address,canonical_city,city,latitude,longitude,location_accuracy_m,location_verification_status,geocode_source").eq("is_visible",true).in("id",ids)
+  ]);
+  if(campus.error||properties.error||!campus.data)return json({status:"campus_unavailable",rows:[]});
+  const c=campus.data;
+  let dest=null;
+  if(String(c.geocode_source||"").startsWith("tut_")&&valid(c.latitude,c.longitude))dest={lat:c.latitude,lng:c.longitude};
+  else {const a=safeAddress(c.address);if(a)dest=await geocode(a,"");}
+  if(!dest)return json({status:"campus_review",rows:[]});
+  const resolved=await Promise.allSettled((properties.data||[]).map(async r=>{
+   // Use independent field-confirmed pins only. Other addresses are resolved live,
+   // without persisting provider coordinates, place names, distances or route content.
+   if(r.location_verification_status==="manual_verified"&&Number(r.location_accuracy_m)<=100&&valid(r.latitude,r.longitude)&&!/google/i.test(String(r.geocode_source)))return {id:r.id,point:{lat:r.latitude,lng:r.longitude}};
+   const a=safeAddress(r.canonical_address||r.address);
+   if(!a)return null;
+   const point=await geocode(a,String(r.canonical_city||r.city||""));
+   return point?{id:r.id,point}:null;
+  }));
+  const origins=resolved.flatMap(r=>r.status==="fulfilled"&&r.value?[r.value]:[]);
+  if(!origins.length)return json({status:resolved.some(r=>r.status==="rejected")?"provider_unavailable":"address_review",rows:[]});
+  const routes=await Promise.allSettled([matrix(origins,dest,"drive"),matrix(origins,dest,"walk"),matrix(origins,dest,"bicycle")]);
+  if(routes.every(r=>r.status==="rejected"))return json({status:"provider_unavailable",rows:[]});
+  const drive=routes[0].status==="fulfilled"?routes[0].value:new Map<string,number>();
+  const walk=routes[1].status==="fulfilled"?routes[1].value:new Map<string,number>();
+  const bike=routes[2].status==="fulfilled"?routes[2].value:new Map<string,number>();
+  const rows=origins.map(o=>({id:o.id,drive_m:drive.get(o.id)??null,walk_m:walk.get(o.id)??null,bike_m:bike.get(o.id)??null}));
+  return json({status:"ok",rows,provider:"Geoapify"});
+ }catch{return json({status:"provider_unavailable",rows:[]});}
+});
