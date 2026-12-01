@@ -15,7 +15,7 @@ where contact_email is distinct from 'reskonnect@gmail.com' or contact_phone is 
 -- Restrict the raw table to visible records for ordinary signed-in users;
 -- existing restrictive real-account policy continues to deny guests.
 drop policy if exists rk_residence_visible_or_staff on public.residences;
-create policy rk_residence_visible_or_staff on public.residences as restrictive for select to anon, authenticated
+create policy rk_residence_visible_or_staff on public.residences as restrictive for select to authenticated
 using (is_visible is true or public.has_role(auth.uid(),'admin'::public.app_role) or public.has_admin_department_access('accommodation'));
 revoke select on public.landlord_applications from anon;
 -- Search only the previously approved public catalogue; no contact, exact location or personal data is returned.
