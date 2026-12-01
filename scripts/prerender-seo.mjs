@@ -13,9 +13,9 @@ const pages = [
   ],
   [
     "/directory/residences",
-    "Student Accommodation Directory A-Z | ResKonnect",
-    "Find published South African student residences by exact name, address, campus or city, including basic photo-pending listings.",
-    "Accommodation Directory A-Z",
+    "Khanyisa AI | Student Accommodation Search | ResKonnect",
+    "Search published South African student residences by name, area, campus, budget, room type and funding. Campus travel estimates require verified route evidence.",
+    "Khanyisa AI Accommodation Search",
   ],
   [
     "/living",
