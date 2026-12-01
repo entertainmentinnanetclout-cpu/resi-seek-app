@@ -68,8 +68,9 @@ check(!body.includes("useVisualPageSections(")&&body.includes("slot?:VisualPageS
  &&finder.includes('const {byKey,isPreview}=useVisualPageSections("findmyres")'),
  "Each page now owns exactly one shared page-data/preview hook; blocks cannot spawn extra subscriptions");
 check((landing.match(/slot=\{byKey\[/g)||[]).length===22
- &&(finder.match(/slot=\{byKey\[/g)||[]).length===10,
- "All 32 registered public sections receive the same live editor draft");
+ &&(finder.match(/slot=\{byKey\[/g)||[]).length===11
+ &&finder.includes('slot={byKey.khanyisa}'),
+ "All registered public sections, including City Gems and Khanyisa, receive the same live editor draft");
 check(editorial.includes("editable_copy=true")&&editorial.includes("'vision'")
  &&editorial.includes("'cities'")&&editorial.includes("'faq'")
  &&landing.includes("byKey.vision?.headline")&&landing.includes("byKey.cities?.subtitle"),
@@ -92,3 +93,8 @@ check(snapshot.public_relations.includes("residence_slug_aliases")
  &&snapshot.callable_routines.some(r=>r.name==="rk_visual_save_page"&&r.authenticated&&!r.anon),
  "Frontend contracts reflect the deployed database API");
 console.log("God Mode Visual Studio phase 0–3 regression checks passed.");
+
+const install=read("docs/KHANYISA_VISUAL_STUDIO_INSTALL.sql");
+check(client.includes("registryPending")&&client.includes("if(registryPending)")&&client.includes("withKhanyisaSlots")&&client.includes("complete"),"New controls support preview without publishing an uninstalled registry; historical revisions reconcile added slots");
+check(install.includes("on conflict(page_key,section_key) do nothing")&&install.includes("'khanyisa-thinking'")&&!/grant |alter policy|drop |delete |update public.residences/i.test(install),"Staged registry installation is additive and cannot modify property publication or security grants");
+check(finder.includes("settings={khanyisaSettings(byKey)}")&&hook.includes("withKhanyisaSlots(base,page)"),"Khanyisa consumes the same visual canvas settings as the rest of Find My Res");
