@@ -56,7 +56,7 @@ export function interpretKhanyisa(raw:string):Intent{
  const max=range?numeric(range[2]):upper?numeric(upper[1]):rand?numeric(rand[1]):null;
  const min=range?numeric(range[1]):lower?numeric(lower[1]):null;
  s=s.replace(/(?:between\s+)?r?\s*\d[\d,]*\s*(?:to|and|-)\s*r?\s*\d[\d,]*/g," ").replace(/\b(?:within|under|below|up to|less than|max(?:imum)?|budget(?: of)?|not more than|over|above|at least|min(?:imum)?)\s*r?\s*\d[\d,.]*(?:\s*km)?/g," ").replace(/\br\s*\d[\d,]*/g," ");
- s=s.replace(/\b(find|show|looking|look|search|need|want|give|help|please|can|could|would|like|me|my|i|am|im|a|an|the|some|any|all|only|also|instead|those|them|ones|more|results|options|prefer|what|about|how|by|via|for|in|at|on|of|to|with|and|or|is|are|that|has|have|near|nearby|close|closer|walking|distance|within|km|kilometres?|accommodation|accommodations|residence|residences|res|student|students|housing|room|rooms|bed|beds|place|places|live|firstyear|lateryear|nsfas|funded|funding|private|self|cash|paying|single|shared|sharing|double|twin|bachelor|studio|bursary|scholarship|monthly|month|per|campus|under|below|budget|accessible|wheelchair)\b/g," ");
+ s=s.replace(/\b(hello|hi|hey|thanks|thank|find|show|looking|look|search|need|want|give|help|please|can|could|would|like|me|my|i|am|im|a|an|the|some|any|all|only|also|instead|those|them|ones|more|results|options|prefer|what|about|how|by|via|for|in|at|on|of|to|with|and|or|is|are|that|has|have|near|nearby|close|closer|walking|distance|within|km|kilometres?|accommodation|accommodations|residence|residences|res|student|students|housing|room|rooms|bed|beds|place|places|live|firstyear|lateryear|nsfas|funded|funding|private|self|cash|paying|single|shared|sharing|double|twin|bachelor|studio|bursary|scholarship|monthly|month|per|campus|under|below|budget|accessible|wheelchair)\b/g," ");
  const terms=[...new Set(s.replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(t=>t.length>=2))].slice(0,12);
  return {terms,max,min,funding,room,amenities,first,distance,bursary};
 }
@@ -68,7 +68,7 @@ export function chatCriteria(raw:string,selected:string,previous?:ChatCriteria):
  const intent=interpretKhanyisa(travel.rest);
  if(follow&&previous){
   if(!intent.terms.length)intent.terms=previous.intent.terms;
-  if(intent.max===null&&intent.min===null){intent.max=previous.intent.max;intent.min=previous.intent.min;}
+  if(intent.max===null)intent.max=previous.intent.max;if(intent.min===null)intent.min=previous.intent.min;
   if(!intent.funding)intent.funding=previous.intent.funding;
   if(!intent.room)intent.room=previous.intent.room;
   intent.amenities=[...new Set([...previous.intent.amenities,...intent.amenities])];
