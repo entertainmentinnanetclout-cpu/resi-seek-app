@@ -3075,6 +3075,12 @@
       "version": 5,
       "status": "ACTIVE",
       "verify_jwt": false
+    },
+    {
+      "slug": "khanyisa-geoapify-travel",
+      "version": 2,
+      "status": "ACTIVE",
+      "verify_jwt": false
     }
   ],
   "server_routines": [
