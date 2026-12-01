@@ -35,10 +35,10 @@ test("commercial classification and browse placement never change publication, a
 
 test("all published properties remain name-searchable, direct-link accessible and indexable",()=>{
  assert.match(finder,/const mainResults=promotedMatches/);
- assert.doesNotMatch(finder,/directoryResults\\.slice|isRequestedByName/);
+ assert.doesNotMatch(finder,/directoryResults\.slice|isRequestedByName/);
  assert.match(finder,/Search with Khanyisa AI/);
- assert.match(directory,/rpc\\("rk_khanyisa_search"/);
- assert.match(directory,/if\\(!clean\\)return/);
+ assert.match(directory,/rpc\("rk_khanyisa_search"/);
+ assert.match(directory,/if\(!clean\)return/);
  assert.match(hook,/loadPublishedCatalogue\(controller\.signal\)/);
  assert.match(hook,/Authorization:\x27Bearer \x27\+EXTERNAL_SUPABASE_ANON_KEY/);
  assert.match(hook,/if\(!signedIn\)return publicRows\.map\(guestResidence\)/);
