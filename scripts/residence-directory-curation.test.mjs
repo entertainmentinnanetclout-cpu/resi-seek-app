@@ -14,7 +14,9 @@ const sponsored=read("src/components/findmyres/SponsoredResidenceRail.tsx");
 const nearby=read("src/components/findmyres/NearbySuggestedResidences.tsx");
 const hook=read("src/hooks/useRealtimeResidences.ts");
 const detail=read("src/pages/ResidenceDetail.tsx");
-const directory=read("src/pages/ResidenceDirectory.tsx");
+const legacyDirectory=read("src/pages/ResidenceDirectory.tsx");
+const directory=read("src/components/findmyres/KhanyisaChat.tsx");
+const chatSearch=read("src/lib/khanyisaChatSearch.ts");
 const app=read("src/App.tsx");
 const sitemap=read("api/sitemap.js");
 const prerender=read("scripts/prerender-seo.mjs");
@@ -36,13 +38,15 @@ test("commercial classification and browse placement never change publication, a
 test("all published properties remain name-searchable, direct-link accessible and indexable",()=>{
  assert.match(finder,/const mainResults=promotedMatches/);
  assert.doesNotMatch(finder,/directoryResults\.slice|isRequestedByName/);
- assert.match(finder,/Search with Khanyisa AI/);
+ assert.match(finder,/<KhanyisaChat initialQuery=/);
+ assert.ok(finder.indexOf("<KhanyisaChat")>finder.indexOf("visibleResidences.map"));
+ assert.match(legacyDirectory,/#khanyisa-chat/);
  assert.match(directory,/khanyisa-geoapify-travel/);
  assert.match(directory,/bike_m/);
  assert.match(directory,/Powered by/);
  assert.match(directory,/rk_khanyisa_campus_candidates/);
  assert.match(directory,/Campus for travel estimates/);
- assert.match(directory,/if\(!clean\)return/);
+ assert.match(directory,/if\(!clean\|\|active.current\)return/);
  assert.match(hook,/loadPublishedCatalogue\(controller\.signal\)/);
  assert.match(hook,/Authorization:\x27Bearer \x27\+EXTERNAL_SUPABASE_ANON_KEY/);
  assert.match(hook,/if\(!signedIn\)return publicRows\.map\(guestResidence\)/);
@@ -108,7 +112,27 @@ test("route duration ranks by seconds, not distance ratios; fallback never prove
  const adapter=read("supabase/functions/khanyisa-geoapify-travel/index.ts");
  assert.match(adapter,/duration_s:duration/);
  for(const mode of ["drive","walk","bike"])assert.ok(adapter.includes(mode+"_s:"));
- assert.match(directory,/compareTravel\(liveRoutes/);
- assert.match(directory,/travelLimit\(liveRoutes/);
+ assert.match(directory,/compareTravel\(turn.routes/);
+ assert.match(directory,/travelLimit\(turn.routes/);
  assert.match(directory,/speed-based estimate/);
+});
+
+test("inline chat uses the protected catalogue, scoped follow-up criteria and real asynchronous states",async()=>{
+ const ts=(await import("typescript")).default;
+ const module=ts.transpileModule(chatSearch,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+ const {chatCriteria,hasCriteria,searchArgs}=await import("data:text/javascript;base64,"+Buffer.from(module).toString("base64"));
+ const a=chatCriteria("First-year single room near TUT Pretoria West under R3500","");
+ assert.equal(a.travel.key,"tut-pretoria");assert.equal(a.intent.room,"single");assert.equal(a.intent.max,3500);assert.equal(a.priority,true);
+ const b=chatCriteria("Only under R2500",a.travel.key,a);
+ assert.equal(b.intent.max,2500);assert.equal(b.intent.room,"single");assert.equal(b.travel.key,"tut-pretoria");
+ const c=chatCriteria("Within 15 minutes by walking",a.travel.key,b);
+ assert.equal(c.travel.maxMinutes,15);assert.equal(c.travel.mode,"walk");assert.equal(c.intent.max,2500);
+ assert.deepEqual(c.intent.terms,[]);assert.equal(searchArgs(c).p_max_minutes,null);
+ assert.equal(hasCriteria(chatCriteria("Hello","")),false);
+ assert.match(directory,/role="log"/);assert.match(directory,/animate-bounce/);
+ assert.match(directory,/\.abortSignal\(abort.signal\)/);
+ assert.match(directory,/activeIdentity.current===who/);
+ assert.match(directory,/bg-white[^"]*text-slate-900/);
+ assert.match(directory,/aria-label="Send message"/);
+ assert.match(directory,/Map & 3D explorer/);
 });
