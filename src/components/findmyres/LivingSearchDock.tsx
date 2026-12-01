@@ -40,9 +40,10 @@ export default function LivingSearchDock({compact=false}:{compact?:boolean}){
       <Search className="mr-2 h-4 w-4"/>Search rooms
      </Button>
      <Button type="button" variant="outline" onClick={ai} className="h-12 rounded-xl border-[#f5b32f] bg-[#fff7e4] px-5 font-black text-[#071326] hover:bg-[#ffedbb]">
-      <Sparkles className="mr-2 h-4 w-4"/>Khanyisa AI
+      <img src="/khanyra-app-icon.svg" alt="" className="mr-2 h-6 w-6 rounded-md"/>Khanyisa AI <span className="ml-2 text-[10px]">BETA</span>
      </Button>
     </form>
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dce4f0] bg-[#f8fafc] px-3 py-2"><p className="text-xs text-[#132848]"><strong>Africa-built student accommodation intelligence.</strong> Discover the KHANYRA AI 1.0 accommodation beta.</p><button type="button" onClick={ai} className="text-xs font-bold text-[#2563eb] hover:underline">Explore Khanyisa →</button></div>
     {!compact&&campusMatches.length>0&&<div className="mt-3 flex flex-wrap gap-2" aria-label="Matching campus suggestions">{campusMatches.slice(0,8).map(c=><Button type="button" variant="outline" size="sm" key={c.value} onClick={()=>openCampus(c.value)}>{c.label}</Button>)}</div>}
    </div>
   </div>
