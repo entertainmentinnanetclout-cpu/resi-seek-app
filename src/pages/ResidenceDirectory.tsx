@@ -62,8 +62,8 @@ export default function ResidenceDirectory(){
  <section className="relative isolate overflow-hidden rounded-[28px] border border-slate-700 bg-[#081426] px-4 py-9 text-white shadow-xl sm:px-10 sm:py-12">
  <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,#24528a55,transparent_65%)]"/>
  <div className="mx-auto max-w-3xl text-center">
- <svg aria-label="Khanyisa neon emblem" viewBox="0 0 120 100" className="mx-auto h-24 w-28"><defs><linearGradient id="khanyisa-neon"><stop stopColor="#31efd1"/><stop offset="1" stopColor="#8b9fff"/></linearGradient></defs><ellipse cx="60" cy="50" rx="49" ry="18" transform="rotate(-32 60 50)" fill="none" stroke="url(#khanyisa-neon)" strokeWidth="2"/><path d="M60 12 Q65 42 98 50 Q65 57 60 88 Q54 57 22 50 Q54 42 60 12Z" fill="url(#khanyisa-neon)"/><path d="M100 6L103 15L112 18L103 21L100 30L97 21L88 18L97 15Z" fill="#a7f3ff"/></svg>
- <h1 className="text-4xl font-black tracking-tight sm:text-5xl">Khanyisa AI</h1><p className="mt-2 text-sm font-semibold text-slate-300">Powered by KHANYRE AI 1.0</p><p className="mt-1 text-[10px] font-bold tracking-[.32em] text-cyan-300">NEON MAGIC</p>
+ <img src="/khanyra-app-icon.svg" alt="KHANYRA AI logo" width={112} height={112} className="mx-auto h-24 w-24 rounded-[22px] shadow-[0_0_36px_rgba(49,239,209,.3)] sm:h-28 sm:w-28"/>
+ <h1 className="text-4xl font-black tracking-tight sm:text-5xl">Khanyisa AI</h1><p className="mt-2 text-sm font-semibold text-slate-300">Powered by KHANYRA AI 1.0</p><p className="mt-1 text-[10px] font-bold tracking-[.32em] text-cyan-300">NEON MAGIC</p>
  <h2 className="mt-7 text-2xl font-bold sm:text-3xl">Your next home starts here.</h2>
  <p className="mt-2 text-sm leading-6 text-slate-300">Tell me where you want to live, your campus, budget, funding or room requirements.</p>
  <form onSubmit={submit} className="mt-6 rounded-2xl border border-cyan-300/25 bg-slate-900/80 p-3 text-left shadow-lg">
