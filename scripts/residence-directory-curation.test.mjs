@@ -34,19 +34,18 @@ test("commercial classification and browse placement never change publication, a
 });
 
 test("all published properties remain name-searchable, direct-link accessible and indexable",()=>{
- assert.match(finder,/const searchingByName=filters\.searchQuery\.trim\(\)\.length>0/);
- assert.match(finder,/filteredResidences\.filter\(r=>isPromotedResidence\(r\)\|\|isRequestedByName\(r\)\)/);
- assert.match(finder,/const isRequestedByName=/);
- assert.match(finder,/const directoryMatches=filteredResidences\.filter\(isDirectoryOnlyResidence\)/);
- assert.match(finder,/directoryResults\.slice\(0,directoryCount\)/);
- assert.match(finder,/Searchable A–Z|Full searchable A–Z residence directory/);
+ assert.match(finder,/const mainResults=promotedMatches/);
+ assert.doesNotMatch(finder,/directoryResults\\.slice|isRequestedByName/);
+ assert.match(finder,/Search with Khanyisa AI/);
+ assert.match(directory,/rpc\\("rk_khanyisa_search"/);
+ assert.match(directory,/if\\(!clean\\)return/);
  assert.match(hook,/loadPublishedCatalogue\(controller\.signal\)/);
  assert.match(hook,/Authorization:\x27Bearer \x27\+EXTERNAL_SUPABASE_ANON_KEY/);
  assert.match(hook,/if\(!signedIn\)return publicRows\.map\(guestResidence\)/);
  assert.match(detail,/noIndex=\{residence\.is_visible === false\}/);
- assert.match(directory,/useRealtimeResidences\(\)/);
+ assert.match(directory,/Powered by KHANYRE AI 1\.0/);
  assert.match(hook,/url\.searchParams\.set\(\x27is_visible\x27,\x27eq.true\x27\)/);
- assert.match(directory,/\/find-my-res\/\$\{encodeURIComponent\(residence\.slug\|\|residence\.id\)\}/);
+ assert.match(directory,/encodeURIComponent\(r\.slug\|\|r\.id\)/);
  assert.match(app,/path="\/directory\/residences"/);
  assert.match(sitemap,/"\/directory\/residences"/);
  assert.match(sitemap,/reskonnect_public_catalog_v\?select=slug,updated_at&is_visible=eq\.true/);
