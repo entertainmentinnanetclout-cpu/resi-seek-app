@@ -1,6 +1,6 @@
 import { BRAND } from "@/constants/brand";
 
-export const TEMPLATE_VERSION = "residence-pack-v1.4";
+export const TEMPLATE_VERSION = "residence-pack-v1.5";
 export const FORMATS = {
  square:{width:2000,height:2000,label:"Square · 1:1"},
  instagram:{width:2160,height:2700,label:"Instagram feed · 4:5"},
@@ -17,7 +17,13 @@ export async function loadPackFonts(read=(weight:string)=>fetch("/marketing/font
  if(!fontReady)fontReady=(async()=>{for(const [name,weight] of [["Regular","400"],["Bold","700"],["Black","900"]]){const base64=(await read(name)).trim();const bytes=Uint8Array.from(atob(base64),ch=>ch.charCodeAt(0));fontSources[weight]=base64;const face=await new FontFace("RK Pack Lato",bytes,{weight}).load();document.fonts.add(face);}await document.fonts.ready;packFontsLoaded=true;})().catch(e=>{fontReady=undefined;packFontsLoaded=false;throw e;});
  return fontReady;
 }
-export type PackData={name:string;area:string;campus:string;accent:string;amenities:string[];rooms:string;reservationsOpen:boolean;funding:string;photos:HTMLImageElement[];logo:HTMLImageElement;partner?:HTMLImageElement;focus?:{x:number;y:number};enhance?:boolean};
+export type PhotoCrop={x:number;y:number;zoom:number};
+export const DEFAULT_CROP:PhotoCrop={x:.5,y:.5,zoom:1};
+export function normalizeCrop(crop?:Partial<PhotoCrop>):PhotoCrop{
+ const bounded=(n:unknown,fallback:number,min:number,max:number)=>typeof n==="number"&&Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
+ return {x:bounded(crop?.x,.5,0,1),y:bounded(crop?.y,.5,0,1),zoom:bounded(crop?.zoom,1,1,2.5)};
+}
+export type PackData={name:string;area:string;campus:string;accent:string;amenities:string[];rooms:string;reservationsOpen:boolean;funding:string;photos:HTMLImageElement[];logo:HTMLImageElement;partner?:HTMLImageElement;focus?:{x:number;y:number};crops?:ReadonlyMap<HTMLImageElement,PhotoCrop>;enhance?:boolean};
 const NAVY="#102439",WHITE="#fff",GRAY="#f2f4f5";
 const STRIPES=["#ffbf00","#009443","#ed1b24","#0066cb"] as const;
 export function loadPackImage(src:string):Promise<HTMLImageElement>{
@@ -38,9 +44,15 @@ export function fitRect(iw:number,ih:number,x:number,y:number,w:number,h:number,
  const scale=cover?Math.max(w/iw,h/ih):Math.min(w/iw,h/ih);
  return {x:x+(w-iw*scale)/2,y:y+(h-ih*scale)/2,w:iw*scale,h:ih*scale};
 }
-function image(ctx:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,w:number,h:number,cover=false,focus?:{x:number;y:number},enhance=false){
- const r=fitRect(img.naturalWidth,img.naturalHeight,x,y,w,h,cover);
- if(cover&&focus){r.x=x+(w-r.w)*Math.max(0,Math.min(1,focus.x));r.y=y+(h-r.h)*Math.max(0,Math.min(1,focus.y));}
+export function coverRect(iw:number,ih:number,x:number,y:number,w:number,h:number,crop?:Partial<PhotoCrop>){
+ const f=normalizeCrop(crop),r=fitRect(iw,ih,x,y,w,h,true);r.w*=f.zoom;r.h*=f.zoom;
+ r.x=x+(w-r.w)*f.x;r.y=y+(h-r.h)*f.y;
+ if(r.x>x+1e-6||r.y>y+1e-6||r.x+r.w<x+w-1e-6||r.y+r.h<y+h-1e-6)throw Error("Photograph does not cover its frame");
+ return r;
+}
+function cropFor(d:PackData,p:HTMLImageElement){return normalizeCrop(d.crops?.get(p)??(p===d.photos[0]?d.focus:undefined));}
+function image(ctx:CanvasRenderingContext2D,img:HTMLImageElement,x:number,y:number,w:number,h:number,cover=false,focus?:Partial<PhotoCrop>,enhance=false){
+ const r=cover?coverRect(img.naturalWidth,img.naturalHeight,x,y,w,h,focus):fitRect(img.naturalWidth,img.naturalHeight,x,y,w,h,false);
  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();if(enhance)ctx.filter="contrast(1.035) brightness(1.025) saturate(1.025)";ctx.drawImage(img,r.x,r.y,r.w,r.h);ctx.restore();
 }
 function box(c:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,color:string){c.fillStyle=color;c.fillRect(x,y,w,h);}
@@ -59,10 +71,10 @@ function accentText(hex:string){const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+
 // slot has both a width AND height; text is never drawn outside its allotted box.
 type Rect={x:number;y:number;w:number;h:number};
 export const LAYOUTS:Record<PackFormat,readonly number[]>={
- square:[115,318,77,200,75,125,90],
- instagram:[115,390,94,245,100,185,121],
- tiktok:[120,178,500,120,210,210,100,165,174.77777777777783],
- a4:[112,440,104,252,136,230,140.516129032258],
+ square:[104,250,70,181,105,150,140],
+ instagram:[116,338,83,230,126,196,161],
+ tiktok:[135,195,490,115,225,240,100,145,132.77777777777783],
+ a4:[149,408,90,272,143,186,166.516129032258],
 };
 export function bands(format:PackFormat){
  const spec=FORMATS[format],height=spec.height/spec.width*1000;
@@ -75,7 +87,7 @@ function within(r:Rect,parent:Rect){
  return r;
 }
 function slot(parent:Rect,x:number,y:number,w:number,h:number){return within({x:parent.x+x,y:parent.y+y,w,h},parent);}
-function put(c:CanvasRenderingContext2D,img:HTMLImageElement,r:Rect,cover=false,focus?:{x:number;y:number},enhance=false){image(c,img,r.x,r.y,r.w,r.h,cover,focus,enhance);}
+function put(c:CanvasRenderingContext2D,img:HTMLImageElement,r:Rect,cover=false,focus?:Partial<PhotoCrop>,enhance=false){image(c,img,r.x,r.y,r.w,r.h,cover,focus,enhance);}
 export type PrintText={value:string;x:number;y:number;size:number;weight:number;color:string;positions:number[]};
 const printText=new WeakMap<CanvasRenderingContext2D,PrintText[]>();
 function text(c:CanvasRenderingContext2D,value:string,r:Rect,size:number,min:number,color=NAVY,weight=700,maxLines=1,align:"left"|"center"="left",lineSpacing=1.22){
@@ -124,7 +136,8 @@ function information(c:CanvasRenderingContext2D,d:PackData,r:Rect){
 }
 function gallery(c:CanvasRenderingContext2D,d:PackData,r:Rect){
  const n=Math.min(3,d.photos.length-1),cw=r.w/n;fill(c,r,WHITE);
- for(let i=0;i<n;i++)put(c,d.photos[i+1],slot(r,i*cw+2,0,cw-4,r.h),true,undefined,d.enhance);
+ for(let i=0;i<n;i++){const p=d.photos[i+1];put(c,p,slot(r,i*cw,0,cw,r.h),true,cropFor(d,p),d.enhance);}
+ for(let i=1;i<n;i++)box(c,r.x+i*cw-1.5,r.y,3,r.h,WHITE);
 }
 // Fixed line-art icons drawn at a consistent 24-unit scale, never generated.
 export function amenityKind(s:string){
@@ -158,14 +171,22 @@ const ICON_PATHS:Record<string,string>={
 };
 function amenityIcon(c:CanvasRenderingContext2D,name:string,r:Rect){
  if(typeof Path2D==="undefined")return; // node geometry mock; real browser exercises paths
- c.save();c.translate(r.x,r.y);c.scale(r.w/24,r.h/24);c.strokeStyle=NAVY;c.lineWidth=1.8;c.lineCap="round";c.lineJoin="round";c.stroke(new Path2D(ICON_PATHS[amenityKind(name)]));c.restore();
+ c.save();c.translate(r.x,r.y);c.scale(r.w/24,r.h/24);c.strokeStyle=NAVY;c.lineWidth=2.5;c.lineCap="round";c.lineJoin="round";c.stroke(new Path2D(ICON_PATHS[amenityKind(name)]));c.restore();
 }
 
 function amenities(c:CanvasRenderingContext2D,d:PackData,r:Rect,portrait:boolean){
- fill(c,r,GRAY);const cols=portrait?4:Math.min(8,d.amenities.length),rows=Math.ceil(d.amenities.length/cols),cw=r.w/cols,ch=r.h/rows;
- d.amenities.forEach((a,i)=>{const cell=slot(r,i%cols*cw,Math.floor(i/cols)*ch,cw,ch);if(i%cols)box(c,cell.x,cell.y+8,1,ch-16,"#d5dce3");
- const icon=Math.min(32,ch*.38);amenityIcon(c,a,slot(cell,(cw-icon)/2,5,icon,icon));
- text(c,a,slot(cell,6,icon+9,cw-12,ch-icon-13),portrait?22:18,11,NAVY,700,2,"center");});
+ fill(c,r,WHITE);
+ const count=d.amenities.length,cols=portrait&&count>4?4:count,rows=Math.ceil(count/cols),ch=r.h/rows;
+ d.amenities.forEach((a,i)=>{
+  const row=Math.floor(i/cols),col=i%cols,items=Math.min(cols,count-row*cols),cw=r.w/items;
+  const cell=slot(r,col*cw,row*ch,cw,ch);
+  if(col)box(c,cell.x,cell.y+10,1.5,ch-20,d.accent);
+  const icon=Math.min(54,ch*.47,cw*.42),iconTop=ch*.09;
+  amenityIcon(c,a,slot(cell,(cw-icon)/2,iconTop,icon,icon));
+  const labelTop=iconTop+icon+5;
+  text(c,a,slot(cell,7,labelTop,cw-14,ch-labelTop-5),portrait?24:21,14,NAVY,900,2,"center",1.06);
+ });
+ if(rows>1)box(c,r.x+20,r.y+ch,r.w-40,1,"#d5dce3");
 }
 const WAITING="Prefer a single room? Join ResKonnect’s waiting list for matching across residences. Subject to availability.";
 function roomBand(c:CanvasRenderingContext2D,d:PackData,r:Rect,portrait=false){
@@ -209,14 +230,16 @@ export function renderPoster(d:PackData,format:PackFormat,vectorText?:PrintText[
  const t=b[1];fill(c,t,NAVY);box(c,32,t.y+14,115,5,d.accent);
  text(c,d.name.toUpperCase(),slot(t,32,26,520,t.h-36),64,32,WHITE,900,2);
  text(c,"STUDENT ACCOMMODATION",slot(t,580,12,385,t.h-24),32,24,WHITE,700,2);
- put(c,d.photos[0],b[2],true,d.focus,d.enhance);information(c,d,b[3]);gallery(c,d,b[4]);amenities(c,d,b[5],true);roomBand(c,d,b[6],true);waitBand(c,b[7],d.accent);footer(c,d,b[8],true);
+ put(c,d.photos[0],b[2],true,cropFor(d,d.photos[0]),d.enhance);information(c,d,b[3]);gallery(c,d,b[4]);amenities(c,d,b[5],true);roomBand(c,d,b[6],true);waitBand(c,b[7],d.accent);footer(c,d,b[8],true);
  }else{
- const r=b[1];put(c,d.photos[0],slot(r,360,0,640,r.h),true,d.focus,d.enhance);poly(c,[[0,r.y],[545,r.y],[395,r.y+r.h],[0,r.y+r.h]],NAVY);
+ const r=b[1];put(c,d.photos[0],slot(r,360,0,640,r.h),true,cropFor(d,d.photos[0]),d.enhance);poly(c,[[0,r.y],[545,r.y],[395,r.y+r.h],[0,r.y+r.h]],NAVY);
  // The entire text column is inside the NARROWEST part of the diagonal navy panel.
- text(c,d.name.toUpperCase(),slot(r,30,12,350,r.h*.52),60,28,WHITE,900,3,"left",1.08);
- text(c,"STUDENT ACCOMMODATION",slot(r,30,r.h*.57,350,r.h*.22),35,22,d.accent,900,2,"left",1.10);
- box(c,32,r.y+r.h*.82,116,5,d.accent);
- text(c,"Student living in "+d.area,slot(r,30,r.h*.85,350,r.h*.13),20,13,WHITE,500,2);
+ const suffix=/\s+private\s*&\s*student\s+living$/i;
+ const title=d.name.replace(suffix,""),subtitle=suffix.test(d.name)?"PRIVATE & STUDENT LIVING":"STUDENT ACCOMMODATION";
+ text(c,title.toUpperCase(),slot(r,30,8,350,r.h*.43),76,26,WHITE,900,3,"left",1.02);
+ text(c,subtitle,slot(r,30,r.h*.47,350,r.h*.29),35,20,d.accent,900,2,"left",1.04);
+ box(c,32,r.y+r.h*.79,116,5,d.accent);
+ text(c,"Student living in "+d.area,slot(r,30,r.h*.84,350,r.h*.14),21,13,WHITE,500,2);
  information(c,d,b[2]);gallery(c,d,b[3]);amenities(c,d,b[4],false);roomBand(c,d,b[5]);footer(c,d,b[6]);
  }
  printText.delete(c);return el;
@@ -225,7 +248,7 @@ export function renderShowcase(d:PackData,photo:HTMLImageElement,format:"origina
  if(typeof document.fonts!=="undefined"&&!packFontsLoaded)throw new Error("Load the approved typeface before rendering.");
  const spec=format==="original"?{width:photo.naturalWidth,height:photo.naturalHeight}:FORMATS[format];
  const {el,c}=canvas(spec.width,spec.height);const h=spec.height/spec.width*1000;c.scale(spec.width/1000,spec.height/h);
- const frame={x:0,y:0,w:1000,h};fill(c,frame,NAVY);put(c,photo,frame,false,undefined,d.enhance);
+ const frame={x:0,y:0,w:1000,h};put(c,photo,frame,true,cropFor(d,photo),d.enhance);
  // Scale branding using BOTH dimensions, so landscape headers and footers remain legible.
  const head=Math.min(112,Math.max(65,h*.08)),top=Math.min(38,h*.029),left=530;
  const headerRect=slot(frame,left,top,470,head);
@@ -255,7 +278,7 @@ export function renderSocialSafe(master:HTMLCanvasElement){
 }
 export function photoQuality(d:PackData,format:PackFormat){
  const spec=FORMATS[format],scale=spec.width/1000,b=bands(format),hero=format==="tiktok"?b[2]:{...b[1],w:640},galleryBand=format==="tiktok"?b[4]:b[3],n=Math.min(3,d.photos.length-1);
- return d.photos.slice(0,n+1).map((p,i)=>{const target=i===0?hero:{w:galleryBand.w/n-4,h:galleryBand.h};const upscale=Math.max(target.w*scale/p.naturalWidth,target.h*scale/p.naturalHeight);return {photo:i+1,source:[p.naturalWidth,p.naturalHeight],upscale:Number(upscale.toFixed(2)),effectiveDpi:format==="a4"?Math.round(300/upscale):null};});
+ return d.photos.slice(0,n+1).map((p,i)=>{const target=i===0?hero:{w:galleryBand.w/n,h:galleryBand.h};const upscale=Math.max(target.w*scale/p.naturalWidth,target.h*scale/p.naturalHeight)*cropFor(d,p).zoom;return {photo:i+1,source:[p.naturalWidth,p.naturalHeight],upscale:Number(upscale.toFixed(2)),effectiveDpi:format==="a4"?Math.round(300/upscale):null};});
 }
 export function exportPng(el:HTMLCanvasElement):Promise<Blob>{
  return new Promise((resolve,reject)=>{try{el.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png");}catch(e){reject(e);}});
