@@ -60,7 +60,7 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
           <h1 className="mb-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl">Find your next home.</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-400 sm:text-base">Choose your campus or city, compare student accommodation and filter by budget, funding and room type.</p>
         </div>
-        <div className="space-y-4 rounded-[24px] border border-slate-200 bg-white p-4 text-slate-900 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 sm:p-5">
+        <div className="rk-glass-panel space-y-4 rounded-[24px] !border-slate-200 !bg-white p-4 text-slate-900 !shadow-sm dark:!border-slate-800 dark:!bg-slate-900 dark:text-slate-100 sm:p-5">
           <div id="campus-search" className="space-y-2 scroll-mt-24">
             <Label className="text-xs font-bold uppercase tracking-wider">Search accommodation or choose your campus</Label>
             <div className="flex flex-col gap-2 rounded-2xl border bg-background p-2 lg:flex-row">
@@ -85,7 +85,7 @@ export function SmartSearchBar({ filters, updateFilter, resultCount, totalCount,
           {filters.nsfasOnly && <p className="text-xs leading-5 text-muted-foreground">This filter uses funding/accreditation context in listing data. It does not by itself prove current official accreditation; verify the status shown on the residence or NSFAS status page.</p>}
           <div className="flex flex-col gap-3 border-t border-border/50 pt-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground">Explore selected residences{resultCount === 0 && totalCount > 0 ? " · Try Khanyisa AI for more options" : ""}</p>
-            <div className="grid grid-cols-2 gap-2 sm:flex"><Button type="button" onClick={() => navigateOverlay("discovery")} variant="outline" className="h-10 rounded-full px-4"><img src="/khanyra-app-icon.svg" alt="" className="mr-2 h-6 w-6 rounded-md"/>Khanyisa AI <span className="ml-1 text-[10px]">BETA</span></Button><Button type="button" onClick={() => navigateOverlay("map")} className="h-10 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] px-5 text-white"><MapPinned className="mr-2 h-4 w-4" />Map & 3D</Button></div>
+            <div className="grid grid-cols-2 gap-2 sm:flex"><Button type="button" onClick={() => navigateOverlay("discovery")} variant="outline" className="rk-clay-action h-10 rounded-full px-4"><img src="/khanyra-app-icon.svg" alt="" className="mr-2 h-6 w-6 rounded-md"/>Khanyisa AI <span className="ml-1 text-[10px]">BETA</span></Button><Button type="button" onClick={() => navigateOverlay("map")} className="h-10 rounded-full bg-[#2563eb] hover:bg-[#1d4ed8] px-5 text-white"><MapPinned className="mr-2 h-4 w-4" />Map & 3D</Button></div>
           </div>
         </div>
       </div>
