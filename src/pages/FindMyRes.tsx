@@ -1,7 +1,7 @@
 import SEO from "@/components/SEO";
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle, Building2, ArrowUpDown, RefreshCw, ChevronDown, Search } from "lucide-react";
+import { AlertTriangle, Building2, ArrowUpDown, RefreshCw, Search } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,9 +16,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRealtimeResidences } from "@/hooks/useRealtimeResidences";
-import { exactCampusSearch } from "@/constants/institutionOptions";
 import { useResidenceFilters, isMockResidence } from "@/hooks/useResidenceFilters";
-import {isPromotedResidence,isDirectoryOnlyResidence,sortResidencesForDiscovery} from "@/lib/residenceDiscoveryPolicy";
+import {isPromotedResidence,sortResidencesForDiscovery} from "@/lib/residenceDiscoveryPolicy";
 import { useResidenceSections } from "@/hooks/useResidenceSections";
 import { supabase } from "@/integrations/supabase/client";
 import {getResidenceIntake,canApplyToResidence,ACCOMMODATION_APPLICATION_YEAR} from "@/lib/residenceIntake";
@@ -82,7 +81,7 @@ const FindMyRes = () => {
 
   const [compareList, setCompareList] = useState<any[]>([]);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [directoryCount,setDirectoryCount]=useState(24);
+  
   const [showFirstVisitModal, setShowFirstVisitModal] = useState(false);
   const [showFloatingBar, setShowFloatingBar] = useState(false);
   const [showApplyModal, setShowApplyModal] = useState(false);
@@ -224,29 +223,12 @@ const FindMyRes = () => {
     }
   };
 
-  // Explicit name searches include EVERY published residence; normal browsing
-  // promotes only the image-ready or admin-approved residences. All other
-  // records remain in the secondary directory, map and canonical detail URLs.
-  const campusQuery=exactCampusSearch(filters.searchQuery,filters.institutionType);
-  const searchingByName=filters.searchQuery.trim().length>0&&!campusQuery;
-  const normalizedNameQuery=filters.searchQuery.trim().toLocaleLowerCase("en-ZA").replace(/\s+/g," ");
-  // A broad place/campus search must not turn all unpartnered directory entries
-  // into high-visibility cards. Only matches to an actual residence NAME can
-  // bring search-only entries into the main search results.
-  const isRequestedByName=(r:any)=>Boolean(normalizedNameQuery)&&
-    String(r.name||"").toLocaleLowerCase("en-ZA").replace(/\s+/g," ").includes(normalizedNameQuery);
-  const promotedMatches=filters.sortBy==="match"
-    ? sortResidencesForDiscovery(filteredResidences.filter(isPromotedResidence))
-    : filteredResidences.filter(isPromotedResidence);
-  const directoryMatches=filteredResidences.filter(isDirectoryOnlyResidence);
-  const mainResults=searchingByName
-    ? filteredResidences.filter(r=>isPromotedResidence(r)||isRequestedByName(r))
-    : promotedMatches.length?promotedMatches:directoryMatches;
+  // Marketplace stays curated even when a search returns only directory records.
+  const promotedMatches=filters.sortBy==="match"?sortResidencesForDiscovery(filteredResidences.filter(isPromotedResidence)):filteredResidences.filter(isPromotedResidence);
+  const mainResults=promotedMatches;
   const visibleResidences=mainResults.slice(0,visibleCount);
   const hasMore=visibleCount<mainResults.length;
-  const shownIds=new Set(mainResults.map(r=>r.id));
-  const directoryResults=directoryMatches.filter(r=>!shownIds.has(r.id));
-  const nearbyMatches=searchingByName?closestResidences:closestResidences.filter(isPromotedResidence);
+  const nearbyMatches=closestResidences.filter(isPromotedResidence);
 
   // Real listings only; sponsorship/editorial placement never lifts search-only records.
   const realResidences = residences.filter((r: any) =>
@@ -384,7 +366,7 @@ const FindMyRes = () => {
                   <h2 className="mt-1 text-xl font-black tracking-tight sm:text-2xl">{byKey.results?.headline||"Discover student living the ResKonnect way"}</h2>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">{byKey.results?.subtitle||"Your filters shape these results. Residence-reported availability is not a booking guarantee."}</p>
                 </div>
-                <span className="rk-neo-stat rounded-full px-3 py-1.5 text-xs font-bold">{mainResults.length} {searchingByName?"matching listings":"photo-ready & selected residences"}</span>
+                <span className="rk-neo-stat rounded-full px-3 py-1.5 text-xs font-bold">Selected residences</span>
               </div>
                             {/* Top bar: chips + sort */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -505,49 +487,17 @@ const FindMyRes = () => {
                         size="lg"
                         onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
                       >
-                        Load More ({mainResults.length - visibleCount} remaining)
+                        Load more residences
                       </Button>
                     </div>
                   )}
                 </>
               )}
 
-              {!loading&&directoryResults.length>0&&(
-                <details open className="mt-8 overflow-hidden rounded-2xl border border-border/70 bg-muted/25">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-left text-xs text-muted-foreground hover:bg-muted/40"
-                    aria-label="Expand the full searchable accommodation directory">
-                    <span className="flex items-start gap-2">
-                      <Search className="mt-0.5 h-4 w-4 shrink-0"/>
-                      <span><strong className="block text-sm text-foreground">Looking for a specific residence?</strong>
-                      <span className="mt-1 block">Explore {directoryResults.length} additional directory listings, or search the exact residence name above. Many have photos or property details pending.</span></span>
-                    </span>
-                    <ChevronDown className="h-4 w-4 shrink-0"/>
-                  </summary>
-                  <div className="border-t px-4 pb-4 pt-3">
-                    <p className="mb-3 text-[11px] text-muted-foreground">These listings remain published, searchable, available through the map and accessible from their own links. They are not part of the default photo-first showcase.</p>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {directoryResults.slice(0,directoryCount).map((residence:any)=>(
-                        <Link key={residence.id} to={`/find-my-res/${encodeURIComponent(residence.slug||residence.id)}`}
-                          className="flex min-w-0 items-center justify-between gap-3 rounded-xl border bg-background p-3 text-sm hover:border-primary/40 hover:bg-primary/[0.03]">
-                          <span className="min-w-0">
-                            <span className="block truncate font-semibold">{residence.name}</span>
-                            <span className="block truncate text-[11px] text-muted-foreground">{residence.city||residence.campus||residence.address||"Directory listing"} · Details may be incomplete</span>
-                          </span>
-                          <span className="shrink-0 text-xs font-bold text-primary">View</span>
-                        </Link>
-                      ))}
-                    </div>
-                    {directoryCount<directoryResults.length&&
-                      <Button className="mt-4" variant="outline" size="sm" onClick={()=>setDirectoryCount(x=>x+24)}>
-                        Show more directory names ({directoryResults.length-directoryCount} remaining)
-                      </Button>}
-                    <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
-                      <Link to="/directory/residences" className="font-bold text-primary underline underline-offset-4">Full searchable A–Z residence directory</Link>
-                      <span className="text-muted-foreground">Map / 3D is available from the search bar.</span>
-                    </div>
-                  </div>
-                </details>
-              )}
+              <Link to={"/directory/residences"+(filters.searchQuery.trim()?"?query="+encodeURIComponent(filters.searchQuery.trim()):"")} className="mt-8 flex items-center gap-3 rounded-2xl border border-primary/30 bg-muted/25 p-5 hover:bg-muted/50">
+                <Search className="h-5 w-5 shrink-0 text-primary"/>
+                <span><strong className="block text-sm">Search with Khanyisa AI</strong><span className="mt-1 block text-xs text-muted-foreground">Find more accommodation by name, area, campus or requirements.</span></span>
+              </Link>
             </div>
           </div>
         </div>

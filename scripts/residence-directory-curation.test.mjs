@@ -34,19 +34,22 @@ test("commercial classification and browse placement never change publication, a
 });
 
 test("all published properties remain name-searchable, direct-link accessible and indexable",()=>{
- assert.match(finder,/const searchingByName=filters\.searchQuery\.trim\(\)\.length>0/);
- assert.match(finder,/filteredResidences\.filter\(r=>isPromotedResidence\(r\)\|\|isRequestedByName\(r\)\)/);
- assert.match(finder,/const isRequestedByName=/);
- assert.match(finder,/const directoryMatches=filteredResidences\.filter\(isDirectoryOnlyResidence\)/);
- assert.match(finder,/directoryResults\.slice\(0,directoryCount\)/);
- assert.match(finder,/Searchable A–Z|Full searchable A–Z residence directory/);
+ assert.match(finder,/const mainResults=promotedMatches/);
+ assert.doesNotMatch(finder,/directoryResults\.slice|isRequestedByName/);
+ assert.match(finder,/Search with Khanyisa AI/);
+ assert.match(directory,/khanyisa-geoapify-travel/);
+ assert.match(directory,/bike_m/);
+ assert.match(directory,/Powered by/);
+ assert.match(directory,/rk_khanyisa_campus_candidates/);
+ assert.match(directory,/Campus for travel estimates/);
+ assert.match(directory,/if\(!clean\)return/);
  assert.match(hook,/loadPublishedCatalogue\(controller\.signal\)/);
  assert.match(hook,/Authorization:\x27Bearer \x27\+EXTERNAL_SUPABASE_ANON_KEY/);
  assert.match(hook,/if\(!signedIn\)return publicRows\.map\(guestResidence\)/);
  assert.match(detail,/noIndex=\{residence\.is_visible === false\}/);
- assert.match(directory,/useRealtimeResidences\(\)/);
+ assert.match(directory,/KHANYRA AI 1\.0/);
  assert.match(hook,/url\.searchParams\.set\(\x27is_visible\x27,\x27eq.true\x27\)/);
- assert.match(directory,/\/find-my-res\/\$\{encodeURIComponent\(residence\.slug\|\|residence\.id\)\}/);
+ assert.match(directory,/encodeURIComponent\(r\.slug\|\|r\.id\)/);
  assert.match(app,/path="\/directory\/residences"/);
  assert.match(sitemap,/"\/directory\/residences"/);
  assert.match(sitemap,/reskonnect_public_catalog_v\?select=slug,updated_at&is_visible=eq\.true/);
@@ -81,4 +84,31 @@ test("admin can classify and override each listing and bulk-label free directory
  assert.match(admin,/Paid placement requires separate verified billing/);
  assert.match(admin,/paid|paying/i);
  assert.match(admin,/hasMarketableResidencePhoto\(residence\)/);
+});
+
+test("route duration ranks by seconds, not distance ratios; fallback never proves time eligibility",async()=>{
+ const ts=(await import("typescript")).default;
+ const module=ts.transpileModule(read("src/lib/khanyisaTravel.ts"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+ const {travelEvidence,compareTravel,travelLimit}=await import("data:text/javascript;base64,"+Buffer.from(module).toString("base64"));
+ const a={drive_m:2500,drive_s:300,walk_m:1100,walk_s:720,bike_m:1250,bike_s:360};
+ const b={drive_m:7500,drive_s:900,walk_m:3200,walk_s:2400,bike_m:4000,bike_s:1020};
+ assert.deepEqual(["drive","walk","bike"].map(m=>travelEvidence(a,m).minutes),[5,12,6]);
+ assert.deepEqual(["drive","walk","bike"].map(m=>travelEvidence(b,m).minutes),[15,40,17]);
+ assert.equal(travelEvidence({...a,walk_s:null},"walk").estimated,true);
+ assert.equal(travelLimit({...a,walk_s:null},"walk",null,20),"unknown");
+ assert.equal(travelLimit({...a,walk_s:null},"walk",2,null),"match");
+ assert.equal(travelLimit({...a,walk_s:1201},"walk",null,20),"outside");
+ assert.equal(travelLimit({...a,walk_m:2001},"walk",2,20),"outside");
+ assert.equal(travelLimit(undefined,"walk",2,20),"unknown");
+ assert.equal(travelLimit(a,"walk",2,12),"match");
+ assert.equal(travelEvidence({...a,walk_m:null},"walk").minutes,null);
+ assert.ok(compareTravel({...a,walk_m:2000,walk_s:500},{...a,walk_m:1000,walk_s:900},"walk")<0);
+ assert.ok(compareTravel(a,{...a,walk_s:null},"walk")<0);
+ assert.ok(compareTravel({...a,walk_s:null},undefined,"walk")<0);
+ const adapter=read("supabase/functions/khanyisa-geoapify-travel/index.ts");
+ assert.match(adapter,/duration_s:duration/);
+ for(const mode of ["drive","walk","bike"])assert.ok(adapter.includes(mode+"_s:"));
+ assert.match(directory,/compareTravel\(liveRoutes/);
+ assert.match(directory,/travelLimit\(liveRoutes/);
+ assert.match(directory,/speed-based estimate/);
 });

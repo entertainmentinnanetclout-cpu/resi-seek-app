@@ -23,9 +23,9 @@ const suggestions = [
 const capabilities = [
   {
     icon: Building2,
-    title: "Living intelligence",
-    text: "Find and compare accommodation using verified ResKonnect listings, your preferences and live platform context.",
-    to: "/living",
+    title: "Khanyisa AI · Beta",
+    text: "Explore African-built accommodation intelligence developed within ResKonnect as a KHANYRA AI 1.0 feature. The full KHANYRA model will connect after its launch.",
+    to: "/directory/residences",
   },
   {
     icon: FileSearch,

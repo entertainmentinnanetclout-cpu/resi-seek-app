@@ -246,9 +246,10 @@ const PublicQuickSearch = ({ className, label = "Quick Search" }: PublicQuickSea
           .or(`display_name.ilike.${pattern},short_name.ilike.${pattern},description.ilike.${pattern}`)
           .limit(8),
         (supabase as any)
-          .from("residences_public")
-          .select("id,name,description")
-          .or(`name.ilike.${pattern},description.ilike.${pattern}`)
+          .from("reskonnect_public_catalog_v")
+          .select("id,name,city,campus")
+          .eq("is_visible",true)
+          .or(`name.ilike.${pattern},city.ilike.${pattern},campus.ilike.${pattern}`)
           .limit(6),
         (supabase as any)
           .from("programmes")
@@ -328,7 +329,7 @@ const PublicQuickSearch = ({ className, label = "Quick Search" }: PublicQuickSea
         rows.push({
           id: `residence-${row.id}`,
           label: row.name,
-          description: row.description || "Student accommodation",
+          description: [row.city,row.campus].filter(Boolean).join(" · ") || "Student accommodation",
           category: "Residence",
           path: `/res/${row.id}`,
           icon: Building2,
@@ -408,10 +409,9 @@ const PublicQuickSearch = ({ className, label = "Quick Search" }: PublicQuickSea
     const value=query.trim().slice(0,100);
     const params=new URLSearchParams();
     if(value)params.set("query",value);
-    if(ai)params.set("discovery","discover");
     setOpen(false);
     setQuery("");
-    navigate("/findmyres"+(params.size?"?"+params.toString():"")+(ai?"":"#results"));
+    navigate((ai?"/directory/residences":"/findmyres")+(params.size?"?"+params.toString():"")+(ai?"":"#results"));
   };
 
   const choose = (result: SearchResult) => {
@@ -454,7 +454,7 @@ const PublicQuickSearch = ({ className, label = "Quick Search" }: PublicQuickSea
         <CommandList className="max-h-[65vh]">
           {query.trim()&&<CommandGroup heading="Find student accommodation">
             <CommandItem value={`${query} find rooms listings search student accommodation`} onSelect={()=>openResidenceSearch(false)} className="cursor-pointer gap-3 py-3"><Search className="h-4 w-4 text-primary"/>Search published residences for “{query.trim().slice(0,70)}”</CommandItem>
-            <CommandItem value={`${query} AI assisted smart residence matching`} onSelect={()=>openResidenceSearch(true)} className="cursor-pointer gap-3 py-3"><Sparkles className="h-4 w-4 text-primary"/>Open smart accommodation matching</CommandItem>
+            <CommandItem value={`${query} AI assisted smart residence matching`} onSelect={()=>openResidenceSearch(true)} className="cursor-pointer gap-3 py-3"><Sparkles className="h-4 w-4 text-primary"/>Open Khanyisa AI accommodation matching</CommandItem>
           </CommandGroup>}
           {loading && (
             <div className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">

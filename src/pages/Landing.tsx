@@ -114,8 +114,8 @@ const Landing = () => {
     "alternateName": ["RESKONNECT", "Res Konnect", "ResConnect"],
     "url": "https://www.reskonnect.org",
     "logo": "https://www.reskonnect.org/icon-512.png",
-    "slogan": "Building Africa's First AI/SI-Powered Student Platform",
-    "description": "ResKonnect is a South African student accommodation, applications and opportunities platform combining artificial intelligence and service intelligence. Our ambition is to build an Africa-wide connected student journey.",
+    "slogan": "Africa-built Student Intelligence. A New Kind of Student Platform",
+    "description": "ResKonnect is a South African student accommodation, applications and opportunities platform combining artificial intelligence and service intelligence. Built in South Africa to connect the student journey.",
     "parentOrganization": { "@type": "Organization", "name": "Start To Up", "url": "https://www.start-to-up.co.za/" },
     "email": "reskonnect@gmail.com",
     "telephone": "+27637323192",
@@ -214,9 +214,9 @@ const Landing = () => {
         <VisualPageBlock page="landing" sectionKey="vision" slot={byKey["vision"]} preview={isPreview}>
         <section className="border-b bg-background py-9 md:py-14">
           <div className="container mx-auto px-4 text-center">
-            <p className="mb-2 text-xs font-black uppercase tracking-[0.18em] text-primary">OUR VISION · AFRICA'S FIRST AI/SI-POWERED STUDENT PLATFORM</p>
+            <p className="mb-2 text-xs font-black uppercase tracking-[0.18em] text-primary">AFRICAN INNOVATION · AI + SERVICE INTELLIGENCE</p>
             <h1 className="mx-auto max-w-5xl text-3xl font-black leading-tight md:text-5xl lg:text-6xl">
-              {byKey.vision?.headline||<>ResKonnect — <span className="text-primary">Building Africa's First AI/SI-Powered Student Platform.</span></>}
+              {byKey.vision?.headline||<>ResKonnect — <span className="text-primary">Africa-built Student Intelligence. A New Kind of Student Platform.</span></>}
             </h1>
             <p className="mx-auto mt-4 max-w-3xl text-sm leading-7 text-muted-foreground md:text-lg">
               {byKey.vision?.subtitle||"From student accommodation and single-room searches to applications, NSFAS funding checks, bursaries and WIL placements — ResKonnect connects Artificial Intelligence (AI) with Service Intelligence (SI) to help students make informed next steps."}
@@ -224,6 +224,7 @@ const Landing = () => {
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Button size="lg" onClick={() => navigate("/findmyres")}>Find Student Accommodation</Button>
               <Button size="lg" variant="outline" onClick={() => navigate("/ai")}>Ask ResKonnect AI</Button>
+              <Button size="lg" variant="outline" onClick={() => navigate("/directory/residences")}><img src="/khanyra-app-icon.svg" alt="" className="mr-2 h-6 w-6 rounded-md"/>Khanyisa AI · Beta</Button>
             </div>
           </div>
         </section>
@@ -381,7 +382,7 @@ const Landing = () => {
                 <p className="mb-2 text-xs font-black uppercase tracking-[0.2em] text-primary">About ResKonnect</p>
                 <h2 className="text-3xl md:text-4xl font-bold mb-4">An African technology company connecting student life, intelligence and opportunity.</h2>
                 <p className="text-muted-foreground mb-4 leading-relaxed">ResKonnect connects Living, AI and Opportunity so students can move from finding a place to live, to understanding applications and next steps, to discovering bursaries, WIL and other opportunities without stitching together unrelated tools.</p>
-                <p className="text-muted-foreground mb-6 leading-relaxed">South Africa is the current live operating base. The platform is being built as connected student infrastructure that can expand across institutions and African markets while keeping verified local service delivery at the centre.</p>
+                <p className="text-muted-foreground mb-6 leading-relaxed">South Africa is the current live operating base. The platform connects student services today, with South Africa as its operating base and expansion across institutions and African markets as its direction.</p>
                 <div className="flex flex-wrap gap-3">
                   <Button onClick={() => navigate("/findmyres")} className="gap-2">
                     <Users className="w-4 h-4" /> Find My Res

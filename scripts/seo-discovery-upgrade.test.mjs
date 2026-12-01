@@ -31,9 +31,9 @@ test("10 unique grounded city and housing-intent pages have real routes, rewrite
 });
 
 test("No fabricated price, first-place rank, NSFAS accreditation or no-top-up promise",()=>{
- assert.match(landing,/Building Africa's First/);
+ assert.match(landing,/Africa-built Student Intelligence/);
  assert.match(landing,/Artificial Intelligence \(AI\).*Service Intelligence \(SI\)/);
- assert.ok(prerender.includes("Our vision is to build Africa’s first"));
+ assert.ok(prerender.includes("African-built student intelligence"));
  const budget=discoveries.find(p=>p.path.endsWith("r1500-to-budget"));
  const noTopUp=discoveries.find(p=>p.path.endsWith("nsfas-no-top-up"));
  assert.match(budget.intro.join(" "),/does not currently promise rooms at R1,500/);
