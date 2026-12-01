@@ -11,7 +11,7 @@ test("Physical homepage is crawlable and OAuth-readable, while fallback remains 
  const home=read("dist/_seo/home.html");
  const fallback=read("dist/_spa/fallback.html");
  assert.equal(root,home,"Vercel serves physical index before / rewrite");
- assert.ok(root.includes("ResKonnect — Building Africa&#39;s First AI/SI-Powered Student Platform"));
+ assert.ok(root.includes("ResKonnect — Africa-built Student Intelligence. A New Kind of Student Platform"));
  assert.match(root,/Student accommodation by city/);
  assert.match(root,/Soshanguve/);
  assert.match(root,/Why ResKonnect requests Gmail permission/);
