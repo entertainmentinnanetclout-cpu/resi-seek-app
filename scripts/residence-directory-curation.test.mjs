@@ -85,3 +85,30 @@ test("admin can classify and override each listing and bulk-label free directory
  assert.match(admin,/paid|paying/i);
  assert.match(admin,/hasMarketableResidencePhoto\(residence\)/);
 });
+
+test("route duration ranks by seconds, not distance ratios; fallback never proves time eligibility",async()=>{
+ const ts=(await import("typescript")).default;
+ const module=ts.transpileModule(read("src/lib/khanyisaTravel.ts"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+ const {travelEvidence,compareTravel,travelLimit}=await import("data:text/javascript;base64,"+Buffer.from(module).toString("base64"));
+ const a={drive_m:2500,drive_s:300,walk_m:1100,walk_s:720,bike_m:1250,bike_s:360};
+ const b={drive_m:7500,drive_s:900,walk_m:3200,walk_s:2400,bike_m:4000,bike_s:1020};
+ assert.deepEqual(["drive","walk","bike"].map(m=>travelEvidence(a,m).minutes),[5,12,6]);
+ assert.deepEqual(["drive","walk","bike"].map(m=>travelEvidence(b,m).minutes),[15,40,17]);
+ assert.equal(travelEvidence({...a,walk_s:null},"walk").estimated,true);
+ assert.equal(travelLimit({...a,walk_s:null},"walk",null,20),"unknown");
+ assert.equal(travelLimit({...a,walk_s:null},"walk",2,null),"match");
+ assert.equal(travelLimit({...a,walk_s:1201},"walk",null,20),"outside");
+ assert.equal(travelLimit({...a,walk_m:2001},"walk",2,20),"outside");
+ assert.equal(travelLimit(undefined,"walk",2,20),"unknown");
+ assert.equal(travelLimit(a,"walk",2,12),"match");
+ assert.equal(travelEvidence({...a,walk_m:null},"walk").minutes,null);
+ assert.ok(compareTravel({...a,walk_m:2000,walk_s:500},{...a,walk_m:1000,walk_s:900},"walk")<0);
+ assert.ok(compareTravel(a,{...a,walk_s:null},"walk")<0);
+ assert.ok(compareTravel({...a,walk_s:null},undefined,"walk")<0);
+ const adapter=read("supabase/functions/khanyisa-geoapify-travel/index.ts");
+ assert.match(adapter,/duration_s:duration/);
+ for(const mode of ["drive","walk","bike"])assert.ok(adapter.includes(mode+"_s:"));
+ assert.match(directory,/compareTravel\(liveRoutes/);
+ assert.match(directory,/travelLimit\(liveRoutes/);
+ assert.match(directory,/speed-based estimate/);
+});
