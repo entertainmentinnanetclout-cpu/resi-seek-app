@@ -135,9 +135,14 @@ function information(c:CanvasRenderingContext2D,d:PackData,r:Rect){
  text(c,d.reservationsOpen?"RESERVATIONS OPEN":"ON RESKONNECT",slot(r,812,6,170,r.h-12),20,15,ac,900,2);
 }
 function gallery(c:CanvasRenderingContext2D,d:PackData,r:Rect){
- const n=Math.min(3,d.photos.length-1),cw=r.w/n;fill(c,r,WHITE);
- for(let i=0;i<n;i++){const p=d.photos[i+1];put(c,p,slot(r,i*cw,0,cw,r.h),true,cropFor(d,p),d.enhance);}
- for(let i=1;i<n;i++)box(c,r.x+i*cw-1.5,r.y,3,r.h,WHITE);
+ const n=Math.min(3,d.photos.length-1),cw=r.w/n,slant=Math.min(42,r.h*.22);fill(c,r,WHITE);
+ const edge=(i:number,top:boolean)=>i===0?0:i===n?r.w:i*cw+(top?slant/2:-slant/2);
+ for(let i=0;i<n;i++){
+  const p=d.photos[i+1],lt=edge(i,true),lb=edge(i,false),rt=edge(i+1,true),rb=edge(i+1,false),x=Math.min(lt,lb),right=Math.max(rt,rb);
+  c.save();c.beginPath();c.moveTo(r.x+lt,r.y);c.lineTo(r.x+rt,r.y);c.lineTo(r.x+rb,r.y+r.h);c.lineTo(r.x+lb,r.y+r.h);c.closePath();c.clip();
+  put(c,p,slot(r,x,0,right-x,r.h),true,cropFor(d,p),d.enhance);c.restore();
+ }
+ for(let i=1;i<n;i++){const top=r.x+edge(i,true),bottom=r.x+edge(i,false);poly(c,[[top-2,r.y],[top+2,r.y],[bottom+2,r.y+r.h],[bottom-2,r.y+r.h]],WHITE);}
 }
 // Fixed line-art icons drawn at a consistent 24-unit scale, never generated.
 export function amenityKind(s:string){
@@ -181,10 +186,10 @@ function amenities(c:CanvasRenderingContext2D,d:PackData,r:Rect,portrait:boolean
   const row=Math.floor(i/cols),col=i%cols,items=Math.min(cols,count-row*cols),cw=r.w/items;
   const cell=slot(r,col*cw,row*ch,cw,ch);
   if(col)box(c,cell.x,cell.y+10,1.5,ch-20,d.accent);
-  const icon=Math.min(54,ch*.47,cw*.42),iconTop=ch*.09;
+  const icon=Math.min(portrait&&rows===1?82:54,ch*.44,cw*.42),labelH=Math.min(ch*.42,portrait?58:48),groupH=icon+5+labelH,iconTop=(ch-groupH)/2;
   amenityIcon(c,a,slot(cell,(cw-icon)/2,iconTop,icon,icon));
   const labelTop=iconTop+icon+5;
-  text(c,a,slot(cell,7,labelTop,cw-14,ch-labelTop-5),portrait?24:21,14,NAVY,900,2,"center",1.06);
+  text(c,a,slot(cell,7,labelTop,cw-14,labelH),portrait?24:21,14,NAVY,900,2,"center",1.06);
  });
  if(rows>1)box(c,r.x+20,r.y+ch,r.w-40,1,"#d5dce3");
 }
@@ -278,7 +283,7 @@ export function renderSocialSafe(master:HTMLCanvasElement){
 }
 export function photoQuality(d:PackData,format:PackFormat){
  const spec=FORMATS[format],scale=spec.width/1000,b=bands(format),hero=format==="tiktok"?b[2]:{...b[1],w:640},galleryBand=format==="tiktok"?b[4]:b[3],n=Math.min(3,d.photos.length-1);
- return d.photos.slice(0,n+1).map((p,i)=>{const target=i===0?hero:{w:galleryBand.w/n,h:galleryBand.h};const upscale=Math.max(target.w*scale/p.naturalWidth,target.h*scale/p.naturalHeight)*cropFor(d,p).zoom;return {photo:i+1,source:[p.naturalWidth,p.naturalHeight],upscale:Number(upscale.toFixed(2)),effectiveDpi:format==="a4"?Math.round(300/upscale):null};});
+ return d.photos.slice(0,n+1).map((p,i)=>{const target=i===0?hero:{w:galleryBand.w/n+Math.min(42,galleryBand.h*.22)*(i===1||i===n?.5:1),h:galleryBand.h};const upscale=Math.max(target.w*scale/p.naturalWidth,target.h*scale/p.naturalHeight)*cropFor(d,p).zoom;return {photo:i+1,source:[p.naturalWidth,p.naturalHeight],upscale:Number(upscale.toFixed(2)),effectiveDpi:format==="a4"?Math.round(300/upscale):null};});
 }
 export function exportPng(el:HTMLCanvasElement):Promise<Blob>{
  return new Promise((resolve,reject)=>{try{el.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png");}catch(e){reject(e);}});
