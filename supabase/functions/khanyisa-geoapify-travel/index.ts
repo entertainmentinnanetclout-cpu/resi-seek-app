@@ -10,6 +10,12 @@ const safeAddress=(value:unknown)=>{const s=String(value||"").trim();return s.le
 
 type Point={lat:number,lng:number};
 type Mode="drive"|"walk"|"bicycle";
+type RouteEvidence={distance_m:number;duration_s:number|null};
+function routeEvidence(cell:any):RouteEvidence|null{
+ if(!cell||typeof cell.distance!=="number"||!Number.isFinite(cell.distance)||cell.distance<=0)return null;
+ const duration=typeof cell.time==="number"&&Number.isFinite(cell.time)&&cell.time>0?cell.time:null;
+ return {distance_m:cell.distance,duration_s:duration};
+}
 function providerError(status:number){return status===401||status===403?"key_restricted_or_invalid":status===429?"quota_or_rate_limit":status>=500?"provider_unavailable":"provider_http_"+status;}
 async function geocodeResults(address:string,locality:string){
  const url=new URL("https://api.geoapify.com/v1/geocode/search");
@@ -37,7 +43,7 @@ async function matrix(origins:{id:string,point:Point}[],dest:Point,mode:Mode){
  if(!resp.ok)throw Error(providerError(resp.status));
  const body=await resp.json();const grid=body.sources_to_targets;
  if(!Array.isArray(grid))throw Error("invalid_matrix_response");
- const result=new Map<string,number>();
+ const result=new Map<string,RouteEvidence>();
  const snapOk=(p:Point,matched:any)=>{
   if(!Array.isArray(matched)||matched.length!==2||!valid(matched[1],matched[0]))return false;
   const rad=Math.PI/180,dlat=(p.lat-matched[1])*rad,dlng=(p.lng-matched[0])*rad;
@@ -47,11 +53,12 @@ async function matrix(origins:{id:string,point:Point}[],dest:Point,mode:Mode){
  if(!snapOk(dest,body.targets?.[0]?.location))return result;
  for(let i=0;i<grid.length;i++){
   const cell=grid[i]?.[0];const idx=cell?.source_index??i;
-  if(cell&&Number.isInteger(idx)&&origins[idx]&&snapOk(origins[idx].point,body.sources?.[idx]?.location)&&(cell?.target_index??0)===0&&typeof cell.distance==="number"&&Number.isFinite(cell.distance)&&cell.distance>0&&typeof cell.time==="number"&&Number.isFinite(cell.time)&&cell.time>0)result.set(origins[idx].id,cell.distance);
+  const evidence=routeEvidence(cell);
+  if(evidence&&Number.isInteger(idx)&&origins[idx]&&snapOk(origins[idx].point,body.sources?.[idx]?.location)&&(cell?.target_index??0)===0)result.set(origins[idx].id,evidence);
  }
  return result;
 }
-const category=(r:PromiseSettledResult<Map<string,number>>)=>r.status==="fulfilled"?(r.value.has("public_campus")?"passed":"no_route"):(String(r.reason?.message||"").match(/^(key_restricted_or_invalid|quota_or_rate_limit|provider_unavailable|provider_http_\d+|invalid_matrix_response)$/)?.[0]||"request_failed");
+const category=(r:PromiseSettledResult<Map<string,RouteEvidence>>)=>r.status==="fulfilled"?(r.value.get("public_campus")?.duration_s!=null?"passed":r.value.has("public_campus")?"duration_unavailable":"no_route"):(String(r.reason?.message||"").match(/^(key_restricted_or_invalid|quota_or_rate_limit|provider_unavailable|provider_http_\d+|invalid_matrix_response)$/)?.[0]||"request_failed");
 Deno.serve(async(req)=>{
  const origin=req.headers.get("origin")||"";
  const preview=/^https:\/\/resi-seek(?:-[a-z0-9-]+)?-entertainmentinnanetclout-8125s-projects\.vercel\.app$/.test(origin);
@@ -74,7 +81,7 @@ Deno.serve(async(req)=>{
   const b=await req.json().catch(()=>({}));
   if(b.action!=="provider_audit")return json({error:"Unsupported action"},400);
   if(!apiKey)return json({provider:"Geoapify",key_configured:false,geocoding:"not_configured",driving:"not_configured",walking:"not_configured",cycling:"not_configured"});
-  const result={provider:"Geoapify",key_configured:true,geocoding:"failed",driving:"failed",walking:"failed",cycling:"failed",property_level_geocoding:"not_tested"};
+  const result={provider:"Geoapify",key_configured:true,geocoding:"failed",driving:"failed",walking:"failed",cycling:"failed",property_level_geocoding:"not_tested",sample_routes:{} as Record<string,RouteEvidence|null>};
   try{
    const rows=await geocodeResults("24 Du Toit Street, Pretoria, Gauteng","");
    result.geocoding=rows.some((r:any)=>r.country_code==="za"&&valid(r.lat,r.lon))?"passed":"no_result";
@@ -87,6 +94,7 @@ Deno.serve(async(req)=>{
     const origins=[{id:"public_campus",point:{lat:a.latitude,lng:a.longitude}}],dest={lat:b.latitude,lng:b.longitude};
     const r=await Promise.allSettled([matrix(origins,dest,"drive"),matrix(origins,dest,"walk"),matrix(origins,dest,"bicycle")]);
     result.driving=category(r[0]);result.walking=category(r[1]);result.cycling=category(r[2]);
+    for(const [i,mode] of ["drive","walk","bike"].entries()){const item=r[i];result.sample_routes[mode]=item.status==="fulfilled"?item.value.get("public_campus")??null:null;}
    }
   }catch{/* Return categories only. */}
   return json(result);
@@ -123,10 +131,10 @@ Deno.serve(async(req)=>{
   if(!origins.length)return json({status:resolved.some(r=>r.status==="rejected")?"provider_unavailable":"address_review",rows:[]});
   const routes=await Promise.allSettled([matrix(origins,dest,"drive"),matrix(origins,dest,"walk"),matrix(origins,dest,"bicycle")]);
   if(routes.every(r=>r.status==="rejected"))return json({status:"provider_unavailable",rows:[]});
-  const drive=routes[0].status==="fulfilled"?routes[0].value:new Map<string,number>();
-  const walk=routes[1].status==="fulfilled"?routes[1].value:new Map<string,number>();
-  const bike=routes[2].status==="fulfilled"?routes[2].value:new Map<string,number>();
-  const rows=origins.map(o=>({id:o.id,drive_m:drive.get(o.id)??null,walk_m:walk.get(o.id)??null,bike_m:bike.get(o.id)??null}));
+  const drive=routes[0].status==="fulfilled"?routes[0].value:new Map<string,RouteEvidence>();
+  const walk=routes[1].status==="fulfilled"?routes[1].value:new Map<string,RouteEvidence>();
+  const bike=routes[2].status==="fulfilled"?routes[2].value:new Map<string,RouteEvidence>();
+  const rows=origins.map(o=>({id:o.id,drive_m:drive.get(o.id)?.distance_m??null,walk_m:walk.get(o.id)?.distance_m??null,bike_m:bike.get(o.id)?.distance_m??null,drive_s:drive.get(o.id)?.duration_s??null,walk_s:walk.get(o.id)?.duration_s??null,bike_s:bike.get(o.id)?.duration_s??null}));
   return json({status:"ok",rows,provider:"Geoapify"});
  }catch{return json({status:"provider_unavailable",rows:[]});}
 });
