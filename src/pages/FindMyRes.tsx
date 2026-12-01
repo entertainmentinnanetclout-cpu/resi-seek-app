@@ -1,7 +1,7 @@
 import SEO from "@/components/SEO";
-import { useState, useEffect } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle, Building2, ArrowUpDown, RefreshCw, Search } from "lucide-react";
+import { useState, useEffect, lazy, Suspense } from "react";
+import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { AlertTriangle, Building2, ArrowUpDown, RefreshCw, Search, SlidersHorizontal, PanelLeftClose } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,7 @@ import { deriveFiltersFromIntent } from "@/lib/intent/intentFilters";
 import { getReferralPublic, captureReferralClick } from "@/lib/referrals/referralApi";
 import { saveReferral, getVisitorId } from "@/lib/referrals/referralStorage";
 
+const KhanyisaChat=lazy(()=>import("@/components/findmyres/KhanyisaChat"));
 const MAX_COMPARE = 3;
 const PAGE_SIZE = 20;
 
@@ -61,6 +62,9 @@ const FindMyRes = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const location=useLocation();
+  const [filtersOpen,setFiltersOpen]=useState(false);
+  useEffect(()=>{if(location.hash!=="#khanyisa-chat")return;let tries=0;const jump=()=>{const el=document.getElementById("khanyisa-chat");if(el){el.scrollIntoView({behavior:"smooth",block:"start"});clearInterval(timer);}};const timer=window.setInterval(()=>{jump();if(++tries>=30)clearInterval(timer);},100);return()=>clearInterval(timer);},[location.hash,location.search]);
   const { residences, loading, error: residenceError, refresh: refreshResidences } = useRealtimeResidences();
   const { sections } = useResidenceSections("findmyres");
   const { intent } = useUserIntent();
@@ -153,7 +157,7 @@ const FindMyRes = () => {
     if (isPreview) { setShowFirstVisitModal(false); return; }
     if (!user) {
       const visited = localStorage.getItem("reskonnect_visited");
-      if (!visited && !searchParams.has("query") && !searchParams.has("discovery")) {
+      if (!visited && !searchParams.has("query") && !searchParams.has("discovery") && !searchParams.has("ask") && location.hash!=="#khanyisa-chat") {
         const timer = setTimeout(() => setShowFirstVisitModal(true), 2000);
         return () => clearTimeout(timer);
       }
@@ -256,7 +260,7 @@ const FindMyRes = () => {
         description="Explore student accommodation by area, campus, room type and price. Listing evidence, funding acceptance and verification status are shown separately."
         keywords="TVET accommodation, university student accommodation, private student rentals, NSFAS residence, Pretoria accommodation"
       />
-      <div className="rk-motion rk-living-surface min-h-screen bg-background">
+      <div className="rk-motion rk-living-surface min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
         {/* Breadcrumb */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
           <Breadcrumb>
@@ -346,9 +350,9 @@ const FindMyRes = () => {
         {/* Main Content: Sidebar + Grid */}
         <VisualPageBlock page="findmyres" sectionKey="results" slot={byKey["results"]} preview={isPreview}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6" id="results">
-          <div className="flex gap-6">
+          <div className="flex items-start gap-6">
             {/* Desktop Sidebar */}
-            <div className="hidden lg:block">
+            {filtersOpen&&<div className="hidden lg:block">
               <FilterSidebar
                 filters={filters}
                 updateFilter={updateFilter}
@@ -356,17 +360,17 @@ const FindMyRes = () => {
                 activeFilterCount={activeFilterCount}
                 sections={sections}
               />
-            </div>
+            </div>}
 
             {/* Results Area */}
             <div className="flex-1 min-w-0">
-              <div className="rk-neo-panel mb-5 flex flex-wrap items-end justify-between gap-3 p-4 sm:p-5">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-5 dark:border-slate-800">
                 <div>
                   <p className="text-[11px] font-black uppercase tracking-[0.16em] text-primary">Find My Res · Explore</p>
                   <h2 className="mt-1 text-xl font-black tracking-tight sm:text-2xl">{byKey.results?.headline||"Discover student living the ResKonnect way"}</h2>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">{byKey.results?.subtitle||"Your filters shape these results. Residence-reported availability is not a booking guarantee."}</p>
                 </div>
-                <span className="rk-neo-stat rounded-full px-3 py-1.5 text-xs font-bold">Selected residences</span>
+                <div className="flex items-center gap-2"><span className="rounded-full border px-3 py-1.5 text-xs font-semibold">Selected residences</span><Button type="button" variant="outline" className="hidden lg:inline-flex rounded-full gap-2" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}>{filtersOpen?<PanelLeftClose className="h-4 w-4"/>:<SlidersHorizontal className="h-4 w-4"/>}{filtersOpen?"Hide filters":"Filters"}</Button></div>
               </div>
                             {/* Top bar: chips + sort */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -395,7 +399,7 @@ const FindMyRes = () => {
                 </div>
               </div>
 
-              <div className="rk-neo-panel mb-4 flex flex-wrap items-center gap-2 p-3" role="group" aria-label="Residence card display style">
+              <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3 dark:border-slate-800" role="group" aria-label="Residence card display style">
                 {([["photo","Photo cards"],["list","Compact list"],["details","Detailed cards"]] as const).map(([key,label])=>(
                   <Button key={key} size="sm" type="button" variant={listingStyle===key?"default":"outline"}
                    className="rounded-full" onClick={()=>runRkLayoutTransition(()=>setListingStyle(key))} aria-pressed={listingStyle===key}>{label}</Button>
@@ -494,10 +498,7 @@ const FindMyRes = () => {
                 </>
               )}
 
-              <Link to={"/directory/residences"+(filters.searchQuery.trim()?"?query="+encodeURIComponent(filters.searchQuery.trim()):"")} className="mt-8 flex items-center gap-3 rounded-2xl border border-primary/30 bg-muted/25 p-5 hover:bg-muted/50">
-                <Search className="h-5 w-5 shrink-0 text-primary"/>
-                <span><strong className="block text-sm">Search with Khanyisa AI</strong><span className="mt-1 block text-xs text-muted-foreground">Find more accommodation by name, area, campus or requirements.</span></span>
-              </Link>
+              <Suspense fallback={<div id="khanyisa-chat" className="mt-8 border-t py-8 text-sm text-slate-500" role="status">Loading Khanyisa AI…</div>}><KhanyisaChat initialQuery={searchParams.get("ask")||""}/></Suspense>
             </div>
           </div>
         </div>
