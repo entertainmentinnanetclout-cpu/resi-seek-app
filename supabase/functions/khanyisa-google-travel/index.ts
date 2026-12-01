@@ -47,6 +47,37 @@ Deno.serve(async(req)=>{
  if(origin&&!allowed.has(origin)&&!preview)return json({error:"Origin not allowed"},403);
  const token=req.headers.get("authorization")?.replace(/^Bearer\s+/i,"")||"";
  const db=createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
+
+ // Restricted operational smoke test; only public campus addresses and boolean results.
+ const auditToken=req.headers.get("x-resmap-cron-token")||"";
+ if(auditToken){
+  const secret=await db.from("adminos_scheduler_secrets").select("secret_value").eq("secret_key","resmap_geocode_worker").maybeSingle();
+  const expected=String(secret.data?.secret_value||"");
+  let diff=auditToken.length^expected.length;
+  for(let i=0;i<expected.length;i++)diff|=(auditToken.charCodeAt(i)||0)^expected.charCodeAt(i);
+  if(!expected||diff!==0)return json({error:"Unauthorized"},401);
+  const b=await req.json().catch(()=>({}));
+  if(b.action!=="provider_audit")return json({error:"Unsupported action"},400);
+  if(!apiKey)return json({key_configured:false,geocoding:"not_configured",driving:"not_configured",walking:"not_configured"});
+  const result={key_configured:true,geocoding:"failed",driving:"failed",walking:"failed"};
+  try{
+   const u=new URL("https://maps.googleapis.com/maps/api/geocode/json");
+   u.searchParams.set("address","Staatsartillerie Road, Pretoria West, Pretoria, South Africa");u.searchParams.set("components","country:ZA");u.searchParams.set("key",apiKey);
+   const resp=await fetch(u,{signal:AbortSignal.timeout(9000),redirect:"error"});const j=await resp.json();
+   result.geocoding=resp.ok&&j.status==="OK"&&Array.isArray(j.results)&&j.results.length>0?"passed":String(j.status||resp.status).slice(0,32);
+  }catch{result.geocoding="request_failed";}
+  try{
+   const c=await db.from("resmap_campuses").select("campus_key,latitude,longitude").in("campus_key",["tut-pretoria","tut-arts"]);
+   const a=c.data?.find(x=>x.campus_key==="tut-pretoria"),b=c.data?.find(x=>x.campus_key==="tut-arts");
+   if(a&&b&&valid(a.latitude,a.longitude)&&valid(b.latitude,b.longitude)){
+    const origins=[{id:"public_campus",point:{lat:a.latitude,lng:a.longitude}}],dest={lat:b.latitude,lng:b.longitude};
+    const r=await Promise.allSettled([matrix(origins,dest,"DRIVE"),matrix(origins,dest,"WALK")]);
+    result.driving=r[0].status==="fulfilled"&&r[0].value.has("public_campus")?"passed":"failed";
+    result.walking=r[1].status==="fulfilled"&&r[1].value.has("public_campus")?"passed":"failed";
+   }
+  }catch{/* No raw provider responses or credentials returned. */}
+  return json(result);
+ }
  const auth=await db.auth.getUser(token);
  if(auth.error||!auth.data.user||auth.data.user.is_anonymous)return json({error:"Sign in required"},401);
  if(!apiKey)return json({status:"provider_not_configured",rows:[]});
