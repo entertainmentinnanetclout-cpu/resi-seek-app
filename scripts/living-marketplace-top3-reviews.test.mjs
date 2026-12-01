@@ -75,8 +75,8 @@ test("unmoderated review text is withheld from public and only admin controls vi
 
 test("premium mobile search, display modes and landlord pathways retain functional navigation",()=>{
  assert.match(landing,/LivingSearchDock/);
- assert.match(finder,/AI-assisted finder/);
- assert.match(smart,/AI Finder/);
+ assert.match(finder,/Khanyisa AI/);
+ assert.match(smart,/Khanyisa AI/);
  assert.match(find,/listingStyle==="details"/);
  assert.match(find,/Photo cards/);
  assert.match(find,/Compact list/);
@@ -156,8 +156,8 @@ test("landing regular and AI-assisted searches pass typed text into matching lis
  const filters=read("src/hooks/useResidenceFilters.ts");
  assert.match(finder,/navigate\("\/findmyres"/);
  assert.match(finder,/params.set\("query"/);
- assert.match(finder,/discovery:"discover"/);
- assert.match(smart,/initialQuery=\{query.get\("query"\)\|\|filters.searchQuery\}/);
+ assert.match(finder,/navigate\("\/directory\/residences"/);
+ assert.match(smart,/navigate\("\/directory\/residences"/);
  assert.match(engine,/initialQuery=""/);
  assert.match(engine,/interpretHousingSearch\(searchText\)/);
  assert.match(engine,/residenceMatchesHousingSearch\(r,searchIntent\)/);
@@ -166,5 +166,6 @@ test("landing regular and AI-assisted searches pass typed text into matching lis
  assert.match(intent,/publicPrivateMonthlyRent\(residence\)/);
  assert.match(intent,/residence.address/);
  assert.match(pub,/openResidenceSearch/);
- assert.match(pub,/Open smart accommodation matching/);
+ assert.match(pub,/Open Khanyisa AI accommodation matching/);
+ assert.match(pub,/ai\?"\/directory\/residences":"\/findmyres"/);
 });
