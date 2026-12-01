@@ -3072,7 +3072,7 @@
     },
     {
       "slug": "khanyisa-google-travel",
-      "version": 1,
+      "version": 4,
       "status": "ACTIVE",
       "verify_jwt": false
     }
