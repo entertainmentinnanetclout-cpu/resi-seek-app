@@ -29,6 +29,7 @@ async function geocode(address:string,locality:string){
 }
 function classifyGoogleError(raw:unknown){
  const s=String(raw||"").toLowerCase();
+ if(["application_restriction","billing_required","invalid_key","api_key_service_restriction","api_not_enabled","quota_exceeded","permission_denied","provider_error"].includes(s))return s;
  if(/referer|referrer|ip address|ip_address|ip.*blocked|http referer/.test(s))return "application_restriction";
  if(/billing|payment/.test(s))return "billing_required";
  if(/api_key_invalid|api key not valid|invalid api key|invalid key/.test(s))return "invalid_key";
