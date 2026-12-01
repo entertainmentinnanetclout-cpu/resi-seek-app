@@ -387,6 +387,7 @@
     "rk_golden_service_rule_audit",
     "rk_golden_service_rules",
     "rk_khanyisa_geocode_jobs",
+    "rk_khanyisa_google_budget",
     "rk_khanyisa_route_jobs",
     "rk_native_device_tokens",
     "rk_notification_push_dispatches",
@@ -3068,6 +3069,12 @@
       "version": 1,
       "verify_jwt": false,
       "status": "ACTIVE"
+    },
+    {
+      "slug": "khanyisa-google-travel",
+      "version": 1,
+      "status": "ACTIVE",
+      "verify_jwt": false
     }
   ],
   "server_routines": [
@@ -6298,6 +6305,15 @@
     {
       "name": "rk_refresh_campus_distances",
       "args": [],
+      "anon": false,
+      "authenticated": false,
+      "service_role": true
+    },
+    {
+      "name": "rk_khanyisa_google_reserve",
+      "args": [
+        "p_user"
+      ],
       "anon": false,
       "authenticated": false,
       "service_role": true
