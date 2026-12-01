@@ -8,16 +8,16 @@ import type {ResidenceRating} from "@/hooks/usePublicLivingSignals";
 type Layout="editorial"|"horizontal"|"compact";
 type Props={
  residence:any;layout?:Layout;rating?:ResidenceRating;
- accredited?:boolean;nsfasAccredited?:boolean;rank?:number;rankLabel?:string;className?:string;
+ accredited?:boolean;nsfasAccredited?:boolean;rank?:number;rankLabel?:string;className?:string;searchPrice?:{amount:number|null;verified:boolean};
 };
 const money=(n:number)=>"R"+n.toLocaleString("en-ZA");
 
-export default function ResidenceDiscoveryCard({residence,layout="compact",rating,accredited=false,nsfasAccredited=false,rank,rankLabel,className=""}:Props){
+export default function ResidenceDiscoveryCard({residence,layout="compact",rating,accredited=false,nsfasAccredited=false,rank,rankLabel,className="",searchPrice}:Props){
  const slug=residence.slug||residence.id;
  const url=`/find-my-res/${encodeURIComponent(slug)}`;
  const photo=spotlightPhoto(residence);
- const amount=publicPrivateMonthlyRent(residence);
- const verifiedPrice=hasVerifiedPrivateRent(residence);
+ const amount=searchPrice?searchPrice.amount:publicPrivateMonthlyRent(residence);
+ const verifiedPrice=searchPrice?searchPrice.verified&&amount!==null:hasVerifiedPrivateRent(residence);
  const location=residence.place_label||residence.city||residence.campus||residence.address||"Location on listing";
  const roomTypes=Array.isArray(residence.room_types)?residence.room_types.filter(Boolean):residence.room_type?[residence.room_type]:[];
  const horizontal=layout==="horizontal";

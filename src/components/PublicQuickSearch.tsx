@@ -408,10 +408,10 @@ const PublicQuickSearch = ({ className, label = "Quick Search" }: PublicQuickSea
   const openResidenceSearch = (ai: boolean) => {
     const value=query.trim().slice(0,100);
     const params=new URLSearchParams();
-    if(value)params.set("query",value);
+    if(value)params.set(ai?"ask":"query",value);
     setOpen(false);
     setQuery("");
-    navigate((ai?"/directory/residences":"/findmyres")+(params.size?"?"+params.toString():"")+(ai?"":"#results"));
+    navigate("/findmyres"+(params.size?"?"+params.toString():"")+(ai?"#khanyisa-chat":"#results"));
   };
 
   const choose = (result: SearchResult) => {

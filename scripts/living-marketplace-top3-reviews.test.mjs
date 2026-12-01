@@ -156,8 +156,9 @@ test("landing regular and AI-assisted searches pass typed text into matching lis
  const filters=read("src/hooks/useResidenceFilters.ts");
  assert.match(finder,/navigate\("\/findmyres"/);
  assert.match(finder,/params.set\("query"/);
- assert.match(finder,/navigate\("\/directory\/residences"/);
- assert.match(smart,/navigate\("\/directory\/residences"/);
+ assert.match(finder,/params.set\("ask"/);
+ assert.match(finder,/#khanyisa-chat/);
+ assert.match(smart,/hash:"#khanyisa-chat"/);
  assert.match(engine,/initialQuery=""/);
  assert.match(engine,/interpretHousingSearch\(searchText\)/);
  assert.match(engine,/residenceMatchesHousingSearch\(r,searchIntent\)/);
@@ -167,5 +168,5 @@ test("landing regular and AI-assisted searches pass typed text into matching lis
  assert.match(intent,/residence.address/);
  assert.match(pub,/openResidenceSearch/);
  assert.match(pub,/Open Khanyisa AI accommodation matching/);
- assert.match(pub,/ai\?"\/directory\/residences":"\/findmyres"/);
+ assert.match(pub,/ai\?"#khanyisa-chat":"#results"/);
 });
