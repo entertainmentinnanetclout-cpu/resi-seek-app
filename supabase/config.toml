@@ -177,3 +177,6 @@ verify_jwt = false # SQL webhook uses Vault-backed HMAC validation
 
 [functions.khanyisa-travel-worker]
 verify_jwt = false
+
+[functions.khanyisa-google-travel]
+verify_jwt = false
