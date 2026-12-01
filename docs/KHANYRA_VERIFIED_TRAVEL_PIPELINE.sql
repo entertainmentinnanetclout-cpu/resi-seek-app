@@ -58,7 +58,7 @@ begin
  case when length(trim(coalesce(r.canonical_address,r.address,'')))<12 then 'review' else 'pending' end,
  case when length(trim(coalesce(r.canonical_address,r.address,'')))<12 then 'Address incomplete' else null end
  from public.residences r where r.is_visible is true and not (
- r.location_verification_status in ('manual_verified','google_maps_verified') and coalesce(r.location_accuracy_m,9999)<=100 and r.latitude between -35 and -22 and r.longitude between 16 and 33)
+ (r.location_verification_status in ('manual_verified','google_maps_verified') or (r.location_verification_status='geocoded' and r.geocode_source='khanyra_dedicated_geocoder')) and coalesce(r.location_accuracy_m,9999)<=100 and r.latitude between -35 and -22 and r.longitude between 16 and 33)
  on conflict do nothing;
  get diagnostics g=row_count;
  insert into public.rk_khanyisa_geocode_jobs(entity_type,entity_id)
@@ -69,7 +69,7 @@ begin
  insert into public.rk_khanyisa_route_jobs(residence_id,campus_id,mode,origin_lat,origin_lng,destination_lat,destination_lng)
  select r.id,c.id,m.mode,r.latitude,r.longitude,c.latitude,c.longitude
  from public.residences r cross join public.resmap_campuses c cross join (values('drive'),('walk'),('bike')) m(mode)
- where r.is_visible and r.location_verification_status in ('manual_verified','google_maps_verified')
+ where r.is_visible and (r.location_verification_status in ('manual_verified','google_maps_verified') or (r.location_verification_status='geocoded' and r.geocode_source='khanyra_dedicated_geocoder'))
  and coalesce(r.location_accuracy_m,9999)<=100
  and r.latitude between -35 and -22 and r.longitude between 16 and 33
  and c.is_active and c.institution_key in ('tut','tnc','tsc') and c.latitude between -35 and -22 and c.longitude between 16 and 33
@@ -128,7 +128,7 @@ language sql stable security definer set search_path='' as $$
  and e.measured_at>now()-interval '30 days'
  where auth.uid() is not null and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
  and cardinality(p_ids) between 1 and 48 and r.id=any(p_ids) and r.is_visible
- and r.location_verification_status in ('manual_verified','google_maps_verified') and coalesce(r.location_accuracy_m,9999)<=100
+ and (r.location_verification_status in ('manual_verified','google_maps_verified') or (r.location_verification_status='geocoded' and r.geocode_source='khanyra_dedicated_geocoder')) and coalesce(r.location_accuracy_m,9999)<=100
  and c.geocode_source not like '%provisional%'
  group by r.id;
 $$;
