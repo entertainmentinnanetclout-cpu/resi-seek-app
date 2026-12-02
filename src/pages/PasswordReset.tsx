@@ -1,3 +1,4 @@
+import {safeLocalReturnPath} from "@/lib/security/safeLocalReturnPath";
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { KeyRound, Loader2, Mail, ShieldCheck } from "lucide-react";
@@ -21,16 +22,6 @@ const passwordSchema = z.string()
   .regex(/[a-z]/, "Include at least one lowercase letter")
   .regex(/[0-9]/, "Include at least one number");
 
-const safeLocalReturnPath = (value: string | null) => {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
-  try {
-    const parsed = new URL(value, window.location.origin);
-    if (parsed.origin !== window.location.origin) return null;
-    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
-  } catch {
-    return null;
-  }
-};
 
 export default function PasswordReset() {
   const navigate = useNavigate();
