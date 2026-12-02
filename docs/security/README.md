@@ -144,3 +144,7 @@ No production payment, login, document upload, database privileges or DNS settin
 
 ## 2 December 2026 — System-wide follow-up
 See [SYSTEM_WIDE_HARDENING_20261202.md](SYSTEM_WIDE_HARDENING_20261202.md) for the deduplicated new screenshot coverage, live catalog counts, new release gates, operational runbook and outstanding validation. This is not blanket control closure.
+
+
+## Independent assurance follow-up
+See [Independent assurance and recovery evidence](INDEPENDENT_ASSURANCE_20261202.md) and [repeatable live read-only role tests](LIVE_ROLE_ISOLATION_AUDIT.sql). Scanner results must be reviewed before claiming closure.

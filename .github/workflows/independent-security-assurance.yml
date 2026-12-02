@@ -1,0 +1,106 @@
+name: Independent security assurance
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  history-secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan full reachable Git history (redacted)
+        shell: bash
+        run: |
+          set -euo pipefail
+          image='ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb'
+          docker pull "$image"
+          report="$(mktemp -d)"
+          trap 'rm -rf "$report"' EXIT
+          status=0
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --network none --cap-drop ALL --security-opt no-new-privileges \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            -v "$PWD:/repo:ro" -v "$report:/report" -w /repo "$image" git --redact=100 --no-banner --log-opts="--all" --report-format json --report-path /report/history.json /repo || status=$?
+          if [ -f "$report/history.json" ]; then
+            python3 -c 'import collections,json,sys; rows=json.load(open(sys.argv[1])); print("Historical finding categories:",json.dumps(collections.Counter(r.get("RuleID","unknown") for r in rows),sort_keys=True))' "$report/history.json"
+          fi
+          exit "$status"
+
+  static-analysis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run offline Semgrep rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          image='semgrep/semgrep:1.178.0'
+          docker pull --platform linux/amd64 "$image"
+          docker image inspect "$image" --format '{{json .RepoDigests}}'
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD:/src:ro" -w /src "$image" semgrep scan --config security/semgrep.yml \
+            --metrics=off --disable-version-check --strict --error --no-git-ignore src supabase/functions
+
+  supply-chain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Trivy high-severity dependency scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          image='aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb'
+          docker pull "$image"
+          docker image inspect "$image" --format '{{json .RepoDigests}}'
+          cache="$(mktemp -d)"
+          trap 'rm -rf "$cache"' EXIT
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --cap-drop ALL --security-opt no-new-privileges \
+            -v "$cache:/cache" "$image" image --cache-dir /cache --download-db-only
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --network none --cap-drop ALL --security-opt no-new-privileges \
+            -v "$cache:/cache" -v "$PWD/package-lock.json:/repo/package-lock.json:ro" -v "$PWD/package.json:/repo/package.json:ro" "$image" fs --cache-dir /cache \
+            --skip-db-update --offline-scan --scanners vuln --severity HIGH,CRITICAL \
+            --exit-code 1 --format table /repo
+
+  isolated-recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Synthetic database backup, restore and integrity drill
+        run: bash scripts/security/recovery-drill.sh
+
+  passive-web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Passive ZAP scan of isolated static production build
+        run: bash scripts/security/passive-web-scan.sh

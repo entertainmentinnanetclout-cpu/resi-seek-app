@@ -1,0 +1,40 @@
+rules:
+  - id: rk-dynamic-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Dynamic evaluation must not execute application input.
+    pattern-either:
+      - pattern: eval($VALUE)
+      - pattern: new Function(...)
+  - id: rk-untrusted-window-message
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Wildcard postMessage target requires an origin and data-flow review.
+    pattern: $WINDOW.postMessage($DATA, "*")
+  - id: rk-raw-html
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Review raw HTML insertion and sanitization before release.
+    pattern-either:
+      - pattern: $ELEMENT.innerHTML = $VALUE
+      - pattern: $ELEMENT.insertAdjacentHTML($POSITION, $VALUE)
+  - id: rk-disabled-tls
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: TLS certificate verification must not be disabled.
+    pattern-either:
+      - pattern: |
+          { ..., rejectUnauthorized: false, ... }
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+  - id: rk-public-secret-configuration
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A privileged credential must not be exposed by Vite.
+    pattern-regex: 'import\.meta\.env\.VITE_[A-Z0-9_]*(?:SERVICE_ROLE|SECRET_KEY|PRIVATE_KEY|CLIENT_SECRET)[A-Z0-9_]*'
+  - id: rk-dangerous-document-write
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Review document.write usage; prefer safe DOM APIs.
+    pattern-either:
+      - pattern: document.write(...)
+      - pattern: document.writeln(...)
