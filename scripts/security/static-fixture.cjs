@@ -2,6 +2,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const root = "/site";
+const headers = Object.fromEntries((JSON.parse(fs.readFileSync("/vercel.json","utf8")).headers.find(h=>h.source==="/(.*)")?.headers||[]).map(h=>[h.key,h.value]));
 const mime = {".html":"text/html; charset=utf-8",".js":"application/javascript",".css":"text/css",".json":"application/json",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg",".webp":"image/webp",".ico":"image/x-icon",".woff2":"font/woff2"};
 http.createServer((req,res)=>{
   try {
@@ -15,7 +16,7 @@ http.createServer((req,res)=>{
     }
     const real=fs.realpathSync(file);
     if(!real.startsWith(root+"/")||!fs.statSync(real).isFile()){res.writeHead(404);return res.end();}
-    res.writeHead(200,{"Content-Type":mime[path.extname(real)]||"application/octet-stream","X-Content-Type-Options":"nosniff","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer"});
+    res.writeHead(200,{"Content-Type":mime[path.extname(real)]||"application/octet-stream",...headers});
     if(req.method==="HEAD")return res.end();
     const stream=fs.createReadStream(real);stream.on("error",()=>res.destroy());stream.pipe(res);
   }catch{res.writeHead(400);res.end();}
