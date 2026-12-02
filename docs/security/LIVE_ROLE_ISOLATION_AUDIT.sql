@@ -46,3 +46,38 @@ begin
 end $audit$;
 select current_setting('rk.audit.tested')::integer as cross_account_tables_tested,current_setting('rk.audit.positive')::integer as own_visibility_checks,0 as cross_account_rows_exposed;
 rollback;
+
+-- Storage access: no object names, document contents or real identities returned.
+begin read only;
+set local role anon;
+set local request.jwt.claims='{"role":"anon"}';
+do $test$
+begin
+ if exists(select 1 from storage.objects where bucket_id in ('adminos-company-documents','adminos-whatsapp-media','application-documents','complaint-attachments','dimpho-model-artifacts','documents','landlord-documents','payment-proofs','property-compliance-evidence','seller-kyc','tour-capture-private','tour-masters-private','user-documents','user-profiles','wil-documents')) then
+  raise exception 'Guest private storage listing access detected';
+ end if;
+end $test$;
+select 0 as private_objects_visible_to_guest;
+rollback;
+
+begin read only;
+do $audit$
+declare a uuid; b uuid; own_expected bigint; own_visible bigint; other_expected bigint; other_visible bigint; staff_visible bigint;
+begin
+ select p.id into a from public.profiles p where not exists(select 1 from public.user_roles r where r.user_id=p.id and r.role::text not in ('student','user')) and exists(select 1 from storage.objects o where o.bucket_id='documents' and (storage.foldername(o.name))[1]=p.id::text) order by p.id limit 1;
+ select p.id into b from public.profiles p where p.id<>a and not exists(select 1 from public.user_roles r where r.user_id=p.id and r.role::text not in ('student','user')) and exists(select 1 from storage.objects o where o.bucket_id='documents' and (storage.foldername(o.name))[1]=p.id::text) order by p.id limit 1;
+ if a is null or b is null then raise exception 'Storage owner fixtures unavailable';end if;
+ select count(*) into own_expected from storage.objects o where o.bucket_id='documents' and (storage.foldername(o.name))[1]=a::text;
+ select count(*) into other_expected from storage.objects o where o.bucket_id='documents' and (storage.foldername(o.name))[1]=b::text;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated','aal','aal1','is_anonymous',false)::text,true);
+ execute 'set local role authenticated';
+ if public.adminos_is_staff() then raise exception 'Unexpected staff subject';end if;
+ select count(*) into own_visible from storage.objects o where o.bucket_id='documents' and (storage.foldername(o.name))[1]=a::text;
+ select count(*) into other_visible from storage.objects o where o.bucket_id='documents' and (storage.foldername(o.name))[1]=b::text;
+ select count(*) into staff_visible from storage.objects o where o.bucket_id='adminos-whatsapp-media';
+ execute 'reset role';
+ if own_expected=0 or other_expected=0 or own_visible<>own_expected or other_visible<>0 or staff_visible<>0 then raise exception 'Storage isolation mismatch';end if;
+ perform set_config('rk.audit.storage','passed',true);
+end $audit$;
+select current_setting('rk.audit.storage') as owner_storage_isolation,0 as other_user_objects_visible,0 as staff_media_objects_visible;
+rollback;
