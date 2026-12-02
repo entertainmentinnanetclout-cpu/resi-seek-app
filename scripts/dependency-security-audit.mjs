@@ -29,9 +29,13 @@ function runAudit(args) {
     shell: false,
   });
 
+  if (result.error || result.signal || result.status === null || !result.stdout?.trim()) {
+    throw new Error("npm audit could not complete; release blocked.");
+  }
   let report;
   try {
-    report = JSON.parse(result.stdout || "{}");
+    report = JSON.parse(result.stdout);
+    if (!report || report.error || !report.metadata?.vulnerabilities || !report.vulnerabilities || typeof report.vulnerabilities !== "object") throw new Error("Invalid npm audit report; release blocked.");
   } catch (error) {
     console.error("Unable to parse npm audit JSON output.");
     if (result.stdout) console.error(result.stdout);
@@ -65,6 +69,7 @@ const full = runAudit(["--audit-level=low"]);
 const vulnerabilities = full.report?.vulnerabilities ?? {};
 
 if (Object.keys(vulnerabilities).length === 0) {
+  if (full.result.status !== 0) throw new Error("Full dependency audit exited unsuccessfully; release blocked.");
   console.log("PASS full dependency tree: zero known vulnerabilities.");
   process.exit(0);
 }
