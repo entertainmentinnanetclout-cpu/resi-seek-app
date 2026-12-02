@@ -77,6 +77,11 @@ expect(telemetry.includes("mobile_runtime_events") && telemetry.includes("safeMe
 expect(connectivity.includes("offline_boot") && connectivity.includes("reconnected"), "offline boot and reconnect lifecycle are observable");
 expect(runtimeMigration.includes("webview_renderer_recovered") && runtimeMigration.includes("js_error") && runtimeMigration.includes("promise_rejection"), "runtime telemetry RLS permits only the approved diagnostic event classes");
 
+expect(telemetry.includes('.rpc("record_mobile_runtime_event"')&&!telemetry.includes('.from("mobile_runtime_events")'), "runtime reports use the existing quota-bounded server ingestion, not revoked table writes");
+expect(telemetry.includes('webview_renderer_recovered:"renderer_recovery"')&&telemetry.includes('promise_rejection:"unhandled_rejection"')&&telemetry.includes('offline_boot:"offline"'), "legacy diagnostic names map to the live allowed event classes");
+expect(telemetry.includes("allowedMetadata.has(key)")&&!telemetry.includes("window.location.pathname")&&!telemetry.includes("session?.user?.id"),"telemetry excludes arbitrary route paths, user identifiers and unapproved metadata");
+
+
 let failed = 0;
 for (const check of checks) {
   if (check.ok) console.log("PASS", check.label);
