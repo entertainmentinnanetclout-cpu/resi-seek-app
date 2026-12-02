@@ -19,7 +19,8 @@ function routeEvidence(cell:any):RouteEvidence|null{
 function providerError(status:number){return status===401||status===403?"key_restricted_or_invalid":status===429?"quota_or_rate_limit":status>=500?"provider_unavailable":"provider_http_"+status;}
 async function geocodeResults(address:string,locality:string){
  const url=new URL("https://api.geoapify.com/v1/geocode/search");
- url.searchParams.set("text",[address,locality,"South Africa"].filter(Boolean).join(", "));
+ const parts=[address];if(locality&&!norm(address).includes(norm(locality)))parts.push(locality);if(!norm(address).includes("south africa"))parts.push("South Africa");
+ url.searchParams.set("text",parts.join(", "));
  url.searchParams.set("filter","countrycode:za");url.searchParams.set("bias","countrycode:none");
  url.searchParams.set("format","json");url.searchParams.set("limit","5");url.searchParams.set("apiKey",apiKey);
  const resp=await fetch(url,{signal:AbortSignal.timeout(9000),redirect:"error"});
@@ -61,7 +62,7 @@ async function matrix(origins:{id:string,point:Point}[],dest:Point,mode:Mode){
 const category=(r:PromiseSettledResult<Map<string,RouteEvidence>>)=>r.status==="fulfilled"?(r.value.get("public_campus")?.duration_s!=null?"passed":r.value.has("public_campus")?"duration_unavailable":"no_route"):(String(r.reason?.message||"").match(/^(key_restricted_or_invalid|quota_or_rate_limit|provider_unavailable|provider_http_\d+|invalid_matrix_response)$/)?.[0]||"request_failed");
 Deno.serve(async(req)=>{
  const origin=req.headers.get("origin")||"";
- const preview=/^https:\/\/resi-seek(?:-[a-z0-9-]+)?-entertainmentinnanetclout-8125s-projects\.vercel\.app$/.test(origin);
+ const preview=/^https:\/\/(?:resi-seek(?:-app)?|reskonnect(?:-hub)?)(?:-[a-z0-9-]+)?-entertainmentinnanetclout-8125s-projects\.vercel\.app$/.test(origin);
  const cors={"Access-Control-Allow-Origin":allowed.has(origin)||preview?origin:"https://www.reskonnect.org","Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin","Cache-Control":"private, no-store"};
  const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
@@ -79,8 +80,21 @@ Deno.serve(async(req)=>{
   for(let i=0;i<expected.length;i++)diff|=(auditToken.charCodeAt(i)||0)^expected.charCodeAt(i);
   if(!expected||diff!==0)return json({error:"Unauthorized"},401);
   const b=await req.json().catch(()=>({}));
-  if(b.action!=="provider_audit")return json({error:"Unsupported action"},400);
+  if(!["provider_audit","property_route_audit"].includes(b.action))return json({error:"Unsupported action"},400);
   if(!apiKey)return json({provider:"Geoapify",key_configured:false,geocoding:"not_configured",driving:"not_configured",walking:"not_configured",cycling:"not_configured"});
+  if(b.action==="property_route_audit"){
+   // A bounded operational check against actual published listings; never output addresses, pins or IDs.
+   const report={provider:"Geoapify",sampled:0,building_matches:0,street_only_or_unverified:0,geocoder_errors:0,drive:0,walk:0,bike:0,route_errors:0};
+   const [props,camp]=await Promise.all([db.from("residences").select("id,canonical_address,address,canonical_city,city").eq("is_visible",true).eq("is_spotlight",true).order("id").limit(8),db.from("resmap_campuses").select("latitude,longitude").eq("campus_key","tut-pretoria").eq("is_active",true).maybeSingle()]);
+   if(props.error||camp.error||!camp.data||!valid(camp.data.latitude,camp.data.longitude))return json({status:"audit_unavailable"},503);
+   report.sampled=props.data?.length||0;
+   const resolved=await Promise.allSettled((props.data||[]).map(async r=>{const a=safeAddress(r.canonical_address||r.address);if(!a)return null;const point=await geocode(a,String(r.canonical_city||r.city||""));return point?{id:r.id,point}:null;}));
+   report.geocoder_errors=resolved.filter(r=>r.status==="rejected").length;
+   const origins=resolved.flatMap(r=>r.status==="fulfilled"&&r.value?[r.value]:[]);
+   report.building_matches=origins.length;report.street_only_or_unverified=report.sampled-report.building_matches-report.geocoder_errors;
+   if(origins.length){const dest={lat:camp.data.latitude,lng:camp.data.longitude};const routes=await Promise.allSettled([matrix(origins,dest,"drive"),matrix(origins,dest,"walk"),matrix(origins,dest,"bicycle")]);for(const [i,mode] of ["drive","walk","bike"].entries()){const item=routes[i];if(item.status==="fulfilled")report[mode as "drive"|"walk"|"bike"]=[...item.value.values()].filter(r=>r.duration_s!==null).length;else report.route_errors++;}}
+   return json(report);
+  }
   const result={provider:"Geoapify",key_configured:true,geocoding:"failed",driving:"failed",walking:"failed",cycling:"failed",property_level_geocoding:"not_tested",sample_routes:{} as Record<string,RouteEvidence|null>};
   try{
    const rows=await geocodeResults("24 Du Toit Street, Pretoria, Gauteng","");
@@ -121,7 +135,7 @@ Deno.serve(async(req)=>{
   const resolved=await Promise.allSettled((properties.data||[]).map(async r=>{
    // Use independent field-confirmed pins only. Other addresses are resolved live,
    // without persisting provider coordinates, place names, distances or route content.
-   if(r.location_verification_status==="manual_verified"&&Number(r.location_accuracy_m)<=100&&valid(r.latitude,r.longitude)&&!/google/i.test(String(r.geocode_source)))return {id:r.id,point:{lat:r.latitude,lng:r.longitude}};
+   if(r.location_verification_status==="manual_verified"&&typeof r.location_accuracy_m==="number"&&r.location_accuracy_m>=0&&r.location_accuracy_m<=100&&valid(r.latitude,r.longitude)&&!/google/i.test(String(r.geocode_source)))return {id:r.id,point:{lat:r.latitude,lng:r.longitude}};
    const a=safeAddress(r.canonical_address||r.address);
    if(!a)return null;
    const point=await geocode(a,String(r.canonical_city||r.city||""));

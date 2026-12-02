@@ -4,7 +4,7 @@ import {ArrowUp,Check,ChevronDown,Copy,MapPin,MapPinned,Plus,RotateCcw,Square,X}
 import {useAuth} from "@/contexts/AuthContext";
 import {supabase} from "@/integrations/supabase/client";
 import {campuses,chatCriteria,hasCriteria,searchArgs,type ChatCriteria,type ChatResidence} from "@/lib/khanyisaChatSearch";
-import {positive,compareTravel,travelEvidence,travelLimit,type LiveRoute} from "@/lib/khanyisaTravel";
+import {positive,compareTravel,travelLimit,type LiveRoute} from "@/lib/khanyisaTravel";
 import {khanyisaSettings} from "@/lib/khanyisaVisualSettings";
 import ResidenceDiscoveryCard from "./ResidenceDiscoveryCard";
 import {spotlightPhoto} from "@/lib/residenceSpotlight";
@@ -12,7 +12,6 @@ import type {usePublicLivingSignals} from "@/hooks/usePublicLivingSignals";
 
 type PublicPreview={id:string;is_visible:boolean;cover_image_url:string|null;image_url:string|null;images:unknown;institution_tags:unknown;accepts_university:boolean|null;accepts_tvet:boolean|null};
 type Turn={id:number;prompt:string;criteria:ChatCriteria;rows:ChatResidence[];previews?:Record<string,PublicPreview>;status:"thinking"|"ready"|"error"|"clarify"|"stopped";visible:number;routes:Record<string,LiveRoute>;compared:string[];routeBusy:boolean;routeNote:string;};
-const modeLabels={drive:"Drive / shuttle",walk:"Walk",bike:"Cycle"};
 const PAGE=6;
 const HOME_PAGE=3;
 const HOME_LIMIT=6;
@@ -103,7 +102,7 @@ export default function KhanyisaChat({initialQuery="",embedded=true,homepage=fal
      if(current(request,who)&&!photoError&&Array.isArray(photos)){const previews=Object.fromEntries(photos.filter((r:PublicPreview)=>r.is_visible===true&&ids.includes(r.id)).map((r:PublicPreview)=>[r.id,r]));update(id,t=>({...t,previews}));}
     }catch{/* Optional photos must not block real search results. */}
    }
-   if(current(request,who)&&settings.travel&&rows.length&&signedIn&&criteria.travel.key&&criteria.priority)await routes({...turn,rows},request,who,abort.signal);
+   if(current(request,who)&&settings.travel&&rows.length&&signedIn&&criteria.travel.key)await routes({...turn,rows},request,who,abort.signal);
   }catch{if(current(request,who))update(id,t=>({...t,status:"error"}));}
   finally{if(current(request,who)){active.current=false;setBusy(false);}}
  }
@@ -140,18 +139,18 @@ export default function KhanyisaChat({initialQuery="",embedded=true,homepage=fal
          <p>{turn.rows.length?<>I've found {turn.rows.length===48?"48 candidate listings in this search batch":turn.rows.length+" candidate listing"+(turn.rows.length===1?"":"s")} {travel.label?"for "+travel.label:"based on your request"}. Here {turn.rows.length===1?"is":"are"} the {turn.rows.length===1?"option":"options"} I can show you.</>:<>{settings.empty}</>}</p>
          {intent.bursary&&<p className="text-xs text-slate-600 dark:text-slate-400">Bursary eligibility needs confirmation with ResKonnect.</p>}
          {hard&&(!settings.travel||!signedIn||!travel.key)&&<p className="text-xs text-slate-600 dark:text-slate-400">These are candidates, not confirmed travel-limit matches. {!settings.travel?"Campus travel comparison is not currently shown in this chat.":travel.key?<Link className="font-semibold underline" to="/auth?returnTo=%2Ffindmyres%23khanyisa-chat">Sign in to check routes.</Link>:"Choose your exact campus using the + menu and send another request."}</p>}
+         {settings.travel&&turn.rows.length>0&&!travel.key&&<p className="text-xs text-slate-600 dark:text-slate-400">Choose a campus below to include distance and driving, walking and cycling times in your next search.</p>}
          {settings.travel&&hard&&signedIn&&travel.key&&<p className="text-xs text-slate-600 dark:text-slate-400">{matching} candidate{matching===1?"":"s"} meet your requested travel limit so far. Unknown routes are not counted.</p>}
          {settings.travel&&travel.key&&signedIn&&turn.rows.length>0&&<div className="flex flex-wrap items-center gap-2 text-xs"><button type="button" disabled={busy||turn.rows.every(r=>turn.compared.includes(r.id))} onClick={()=>void compare(turn)} className="rounded-full border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"><MapPin className="mr-1 inline h-3.5 w-3.5"/>{turn.compared.length?"Check next campus routes":"Check campus routes"}</button>{turn.compared.length>0&&<span>{turn.compared.length} of {turn.rows.length} checked</span>}</div>}
          {settings.travel&&turn.routeBusy&&<div className="text-xs text-slate-600 dark:text-slate-400">{thinking(settings.thinking)} Checking campus travel times</div>}
          {settings.travel&&turn.routeNote&&<p className="text-xs text-slate-600 dark:text-slate-400">{turn.routeNote}</p>}
-         {ranked.slice(0,turn.visible).map(r=>{
+         {ranked.slice(0,Math.min(turn.visible,resultLimit)).map(r=>{
           const source=published.get(r.id)||turn.previews?.[r.id];
           // Strict allowlist: never spread an authenticated catalogue row into the chat.
           const photo=source&&r.photo_ready?spotlightPhoto(source):null;
           const card={id:r.id,slug:r.slug,name:r.name,city:r.city,campus:r.campus,price:r.price,room_type:r.room_type,room_types:r.room_types,accepts_nsfas:r.accepts_nsfas,cover_image_url:photo,institution_tags:source?.institution_tags,accepts_university:source?.accepts_university,accepts_tvet:source?.accepts_tvet,};
           return <div key={r.id} className="min-w-0 space-y-2">
-           <ResidenceDiscoveryCard residence={card} layout="horizontal" searchPrice={{amount:positive(r.price),verified:r.price_verified===true}} rating={signals?.ratings[r.id]} accredited={signals?.accreditedIds.has(r.id)} nsfasAccredited={signals?.nsfasAccreditedIds.has(r.id)}/>
-           {settings.travel&&signedIn&&travel.key&&turn.routes[r.id]&&<div className="flex flex-wrap gap-2 rounded-xl bg-slate-50 p-2 text-xs dark:bg-slate-800">{(["drive","walk","bike"] as const).map(m=>{const ev=travelEvidence(turn.routes[r.id],m);return ev.meters!==null?<span key={m} className="rounded-md bg-white px-2 py-1 dark:bg-slate-900">{modeLabels[m]}: {(ev.meters/1000).toFixed(1)} km · ~{ev.minutes} min{ev.estimated?" (speed-based estimate)":""}</span>:null;})}</div>}
+           <ResidenceDiscoveryCard residence={card} layout="horizontal" searchPrice={{amount:positive(r.price),verified:r.price_verified===true}} rating={signals?.ratings[r.id]} accredited={signals?.accreditedIds.has(r.id)} nsfasAccredited={signals?.nsfasAccreditedIds.has(r.id)} travel={{enabled:settings.travel,key:travel.key,route:settings.travel&&signedIn&&travel.key?turn.routes[r.id]:undefined,checked:turn.compared.includes(r.id),busy:turn.routeBusy&&!turn.compared.includes(r.id)}}/>
            {settings.travel&&hard&&signedIn&&travel.key&&<p className="text-xs text-slate-600 dark:text-slate-400">{limit(r.id)==="match"?"Meets your requested travel limit":limit(r.id)==="outside"?"Outside requested travel limit":"Travel limit not verified"}</p>}
            <p className="text-[11px] text-slate-500 dark:text-slate-400">Availability and price require confirmation.</p>
           </div>;
@@ -169,6 +168,7 @@ export default function KhanyisaChat({initialQuery="",embedded=true,homepage=fal
    </div>
    {settings.travel&&lastIdentity.current===identity&&turns.some(t=>t.compared.length>0)&&<p aria-label="Route data attribution" className="mb-2 mt-1 text-right text-[11px] leading-5 text-slate-500 dark:text-slate-400">Powered by <a href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer" className="underline">Geoapify</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a></p>}
    <form onSubmit={submit} className="relative rounded-[26px] border border-slate-300 bg-white p-3 shadow-sm focus-within:border-slate-400 dark:border-slate-700 dark:bg-slate-900">
+    {settings.travel&&!campus&&<label className="mb-2 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200"><MapPin className="h-4 w-4"/>Campus distance <select aria-label="Choose campus for chat travel" value={campus} disabled={busy} onChange={e=>{setCampus(e.target.value);inputRef.current?.focus();}} className="min-w-0 max-w-full flex-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"><option value="">Choose your campus</option>{campuses.map(c=><option key={c[0]} value={c[0]}>{c[1]}</option>)}</select></label>}
     {campus&&<div className="mb-2 inline-flex max-w-full items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-800 dark:bg-slate-800 dark:text-slate-100"><MapPin className="h-3 w-3"/><span className="truncate">{campuses.find(c=>c[0]===campus)?.[1]}</span><button type="button" aria-label="Remove chat campus" onClick={()=>{setCampus("");if(previous.current)previous.current={...previous.current,travel:{...previous.current.travel,key:"",label:""}};}}><X className="h-3.5 w-3.5"/></button></div>}
     <textarea ref={inputRef} aria-label="Ask Khanyisa AI for accommodation" value={draft} onChange={e=>setDraft(e.target.value.slice(0,250))} rows={2} maxLength={250} placeholder={settings.placeholder} className="block w-full min-h-[54px] max-h-36 resize-y border-0 !bg-white px-2 py-1.5 text-base !text-slate-900 caret-slate-900 placeholder:!text-slate-500 outline-none focus:ring-0 dark:!bg-slate-900 dark:!text-slate-100 dark:caret-slate-100 dark:placeholder:!text-slate-400" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send(draft);}}}/>
     <div className="mt-1 flex items-center justify-between gap-2"><div ref={toolsRef} className="relative flex items-center gap-2"><button type="button" aria-label="Chat tools" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)} className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"><Plus className="h-5 w-5"/></button><span className="text-xs text-slate-500 dark:text-slate-400">{settings.composerLabel}</span>
@@ -176,7 +176,6 @@ export default function KhanyisaChat({initialQuery="",embedded=true,homepage=fal
     {busy?<button type="button" aria-label="Stop search" onClick={stop} className="grid h-9 w-9 place-items-center rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-900"><Square className="h-4 w-4 fill-current"/></button>:<button type="submit" aria-label="Send message" disabled={!draft.trim()} className="grid h-9 w-9 place-items-center rounded-full bg-slate-900 text-white disabled:bg-slate-200 disabled:text-slate-500 dark:bg-white dark:text-slate-900 dark:disabled:bg-slate-700 dark:disabled:text-slate-400"><ArrowUp className="h-5 w-5"/></button>}</div>
    </form>
    {homepage&&<Link to="/findmyres" className="mt-3 block text-center text-xs font-semibold text-blue-700 hover:underline dark:text-blue-300">Browse all accommodation</Link>}
-   <p className="mt-3 text-center text-[11px] leading-5 text-slate-500 dark:text-slate-400">Khanyisa searches published ResKonnect records. The full KHANYRA model is not connected yet. No booking or accreditation is guaranteed.</p>
   </div>
  </section>;
 }

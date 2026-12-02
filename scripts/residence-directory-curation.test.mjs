@@ -117,7 +117,7 @@ test("route duration ranks by seconds, not distance ratios; fallback never prove
  for(const mode of ["drive","walk","bike"])assert.ok(adapter.includes(mode+"_s:"));
  assert.match(directory,/compareTravel\(turn.routes/);
  assert.match(directory,/travelLimit\(turn.routes/);
- assert.match(directory,/speed-based estimate/);
+ assert.match(read("src/components/findmyres/CampusTravelPanel.tsx"),/Speed-based time estimate/);
 });
 
 test("inline chat uses the protected catalogue, scoped follow-up criteria and real asynchronous states",async()=>{
@@ -185,4 +185,29 @@ test("chat scroll stays within the conversation and provider credit is visible o
  assert.match(directory,/https:\/\/www.openstreetmap.org\/copyright/);
  assert.match(directory,/Travel times may vary. Speed-based estimates cannot confirm time limits/);
  assert.ok(directory.indexOf('aria-label="Jump to latest response"')<directory.indexOf("<form onSubmit"));
+});
+
+test("campus travel is visible on both residence card types and automatically checked in chat",()=>{
+ const panel=read("src/components/findmyres/CampusTravelPanel.tsx");
+ const property=read("src/components/findmyres/ResidencePropertyCard.tsx");
+ const batch=read("src/hooks/useCampusTravelBatch.ts");
+ const adapter=read("supabase/functions/khanyisa-geoapify-travel/index.ts");
+ assert.doesNotMatch(directory,/Khanyisa searches published ResKonnect records|The full KHANYRA model is not connected yet|No booking or accreditation is guaranteed/);
+ assert.match(directory,/aria-label="Choose campus for chat travel"/);
+ assert.match(directory,/settings.travel&&rows.length&&signedIn&&criteria.travel.key\)await routes/);
+ assert.match(directory,/travel=\{\{enabled:settings.travel,key:travel.key/);
+ assert.match(discoveryCard,/<\/Link><CampusTravelPanel/);
+ assert.match(property,/<CampusTravelPanel residence=\{residence\} display=\{travel\}/);
+ assert.match(panel,/if\(!signedIn\|\|!key\|\|busy\)return/);
+ assert.match(panel,/travelEvidence\(route,mode\)/);
+ assert.match(panel,/result\?\.identity===identity/);
+ assert.match(batch,/\.slice\(0,8\)/);
+ assert.match(batch,/data\?\.identity===identity&&data.key===key/);
+ assert.match(finder,/Campus distance intelligence/);
+ assert.match(finder,/sort\(campusTravel.rank\)/);
+ assert.match(finder,/travel=\{campusTravel.display\(residence.id\)\}/);
+ assert.match(adapter,/typeof r.location_accuracy_m==="number"/);
+ assert.match(adapter,/property_route_audit/);
+ assert.match(adapter,/reskonnect\(\?:-hub\)\?/);
+ assert.match(adapter,/if\(auth.error\|\|!auth.data.user\|\|auth.data.user.is_anonymous\)/);
 });
