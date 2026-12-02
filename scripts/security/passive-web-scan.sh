@@ -15,8 +15,12 @@ docker image inspect "$node_image" --format '{{json .RepoDigests}}'
 docker network create --internal "$net" >/dev/null
 docker run -d --name "$web" --network "$net" --network-alias fixture \
   --cap-drop ALL --security-opt no-new-privileges \
-  -v "$PWD/dist:/site:ro" -v "$PWD/scripts/security/static-fixture.cjs:/fixture.cjs:ro" \
+  -v "$PWD/dist:/site:ro" -v "$PWD/scripts/security/static-fixture.cjs:/fixture.cjs:ro" -v "$PWD/vercel.json:/vercel.json:ro" \
   "$node_image" node /fixture.cjs >/dev/null
+for i in $(seq 1 20); do
+  if docker exec "$web" node -e "fetch('http://localhost:8080/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"; then break; fi
+  sleep 1
+done
 docker exec "$web" node -e "fetch('http://localhost:8080/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 # Baseline spider + passive checks only, isolated from all live hosts.
 docker run --rm --network "$net" --cap-drop ALL --security-opt no-new-privileges \
