@@ -258,6 +258,38 @@ try {
         }
       }
 
+      // Test real chat controls in both Chromium and WebKit; no live account or provider calls.
+      if (["chromium-windows-desktop","webkit-iphone"].includes(profile.name)) {
+        const chatPage = await context.newPage();
+        try {
+          await chatPage.goto(origin + "/findmyres#khanyisa-chat", { waitUntil: "domcontentloaded", timeout: 30_000 });
+          const composer=chatPage.getByRole("textbox",{name:"Ask Khanyisa AI for accommodation"});
+          await composer.waitFor({state:"visible",timeout:15_000});
+          const tools=chatPage.getByRole("button",{name:"Chat tools",exact:true});
+          const send=chatPage.getByRole("button",{name:"Send message",exact:true});
+          await composer.fill("Single rooms under R3500");
+          assert.equal(await send.isEnabled(),true,"Chat send should enable after typing");
+          const colors=await composer.evaluate(el=>({foreground:getComputedStyle(el).color,background:getComputedStyle(el).backgroundColor}));
+          assert.notEqual(colors.foreground,colors.background,"Chat input text must remain visible");
+          const size=await tools.boundingBox();
+          assert.ok(size&&size.width>=44&&size.height>=44,"Chat tools must provide a 44px touch target");
+          await tools.focus();
+          await tools.press("Enter");
+          assert.equal(await tools.getAttribute("aria-expanded"),"true");
+          const close=chatPage.getByRole("button",{name:"Close chat tools"});
+          await close.focus();
+          await close.press("Escape");
+          assert.equal(await tools.getAttribute("aria-expanded"),"false");
+          assert.equal(await tools.evaluate(el=>document.activeElement===el),true,"Escape must restore tools-button focus");
+          await composer.fill("");
+          assert.equal(await send.isEnabled(),false,"Empty search should not submit");
+          console.log("PASS",profile.name,"Khanyisa keyboard and touch accessibility");
+        } catch(error) {
+          failures.push({profile:profile.name,route:"khanyisa-accessibility",message:String(error),url:chatPage.url()});
+          console.error("FAIL",profile.name,"khanyisa-accessibility",error);
+        } finally { await chatPage.close(); }
+      }
+
       const installPage = await context.newPage();
       await installPage.goto(origin + "/install", { waitUntil: "domcontentloaded" });
       await installPage.getByRole("heading", { name: "Install ResKonnect" }).waitFor({ timeout: 10_000 });
