@@ -10,7 +10,8 @@ test("secret gate recognizes synthetic private keys but not public anon JWTs",()
  assert.ok(inspectText(jwt("service_role")).includes("service-role-jwt"));
  assert.ok(inspectText("sb_secret_"+"A".repeat(32)).includes("supabase-secret"));
  assert.ok(inspectText("ghp_"+"A".repeat(36)).includes("github-token"));
- assert.ok(inspectText("-----BEGIN "+"PRIVATE KEY-----").includes("private-key"));
+ assert.deepEqual(inspectText("-----BEGIN "+"PRIVATE KEY-----"),[]);
+ assert.ok(inspectText("-----BEGIN "+"PRIVATE KEY-----\n"+"A".repeat(64)+"\n-----END "+"PRIVATE KEY-----").includes("private-key"));
  assert.deepEqual(inspectText("VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_example"),[]);
 });
 test("internal auth returns reject ambiguous and external URLs",async()=>{
