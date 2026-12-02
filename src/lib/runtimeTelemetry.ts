@@ -17,12 +17,20 @@ export function runtimePlatform() {
   return "web";
 }
 
+const eventMapping:Record<RuntimeEventType,string> = {
+ webview_renderer_recovered:"renderer_recovery",
+ js_error:"js_error",
+ promise_rejection:"unhandled_rejection",
+ offline_boot:"offline",
+ reconnected:"reconnected",
+};
+const allowedMetadata = new Set(["did_crash","renderer_priority","recent_count","android_manufacturer","android_model","android_sdk","webview_package","webview_version","error_name","component_stack_present"]);
 function safeMetadata(metadata: Record<string, unknown>) {
   const filtered: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(metadata)) {
-    if (/email|password|message|query|document|phone|name|token|content/i.test(key)) continue;
-    if (typeof value === "string") filtered[key] = value.slice(0, 160);
-    else if (typeof value === "number" || typeof value === "boolean" || value == null) filtered[key] = value;
+    if (!allowedMetadata.has(key)) continue;
+    if (typeof value === "string" && /^[a-zA-Z0-9_. +()-]{1,100}$/.test(value)) filtered[key] = value;
+    else if ((typeof value === "number" && Number.isFinite(value)) || typeof value === "boolean") filtered[key] = value;
   }
   return filtered;
 }
@@ -33,19 +41,16 @@ export async function recordMobileRuntime(
   metadata: Record<string, unknown> = {},
 ) {
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    await (supabase as any).from("mobile_runtime_events").insert({
-      user_id: session?.user?.id || null,
-      platform: runtimePlatform(),
-      release: isNativeApp() ? "1.1.8" : "web",
-      version_code: isNativeApp() ? 11 : null,
-      event_type: eventType,
-      stage: stage.slice(0, 80),
-      message: null,
-      metadata: {
-        route: typeof window === "undefined" ? "/" : window.location.pathname.slice(0, 120),
-        ...safeMetadata(metadata),
-      },
+    // Browser inserts into mobile_runtime_events are intentionally revoked.
+    // The protected RPC derives the actor from auth.uid() and applies an atomic budget.
+    await (supabase as any).rpc("record_mobile_runtime_event",{
+      p_event_type:eventMapping[eventType],
+      p_platform:runtimePlatform(),
+      p_release:isNativeApp()?"1.1.8":"web",
+      p_version_code:isNativeApp()?11:null,
+      p_stage:stage.slice(0,80),
+      p_message:null,
+      p_metadata:safeMetadata(metadata),
     });
   } catch {
     // Diagnostics are best-effort and must never delay or destabilize the product.
