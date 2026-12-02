@@ -15,9 +15,12 @@ permissions:
 jobs:
   dependency-security:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Scan tracked source for credentials
+        run: node scripts/release-artifact-security.mjs
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
