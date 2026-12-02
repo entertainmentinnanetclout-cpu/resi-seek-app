@@ -37,7 +37,7 @@ const ChartContainer = React.forwardRef<
   }
 >(({ id, className, children, config, ...props }, ref) => {
   const uniqueId = React.useId();
-  const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+  const chartId = `chart-${uniqueId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -59,32 +59,17 @@ const ChartContainer = React.forwardRef<
 ChartContainer.displayName = "Chart";
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(([_, config]) => config.theme || config.color);
-
-  if (!colorConfig.length) {
-    return null;
-  }
-
-  return (
-    <style
-      dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(
-            ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
-    return color ? `  --color-${key}: ${color};` : null;
-  })
-  .join("\n")}
-}
-`,
-          )
-          .join("\n"),
-      }}
-    />
-  );
+  // Only CSS identifiers and color expressions are accepted, never arbitrary rules or HTML.
+  const colorConfig = Object.entries(config).filter(([key]) => /^[a-zA-Z0-9_-]{1,80}$/.test(key));
+  const css = Object.entries(THEMES).map(([theme,prefix]) => {
+    const declarations=colorConfig.flatMap(([key,item])=>{
+      const value=item.theme?.[theme as keyof typeof item.theme]||item.color;
+      if(typeof value!=="string"||value.length>160||!/^[-#(),.% a-zA-Z0-9]+$/.test(value)||/url\s*\(|expression\s*\(/i.test(value))return [];
+      return [`--color-${key}: ${value};`];
+    });
+    return declarations.length?`${prefix} [data-chart="${id}"] {\n${declarations.join("\n")}\n}`:"";
+  }).join("\n");
+  return css?<style>{css}</style>:null;
 };
 
 const ChartTooltip = RechartsPrimitive.Tooltip;

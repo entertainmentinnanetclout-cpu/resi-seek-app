@@ -140,3 +140,7 @@ No production payment, login, document upload, database privileges or DNS settin
 ## SEC-15/16 authentication bot protection preparation (15 November 2026)
 - [Turnstile-enabled password authentication across students, recruiters, residence users and recovery](SEC15_SEC16_TURNSTILE_20261115.md).
 - All nine password-based call sites use a shared single-use challenge. The challenge is **disabled unless** the public `VITE_TURNSTILE_SITE_KEY` is configured; server-side Auth CAPTCHA is **not** activated by this PR. Require real device checks and dashboard configuration before enforcement.
+
+
+## 2 December 2026 — System-wide follow-up
+See [SYSTEM_WIDE_HARDENING_20261202.md](SYSTEM_WIDE_HARDENING_20261202.md) for the deduplicated new screenshot coverage, live catalog counts, new release gates, operational runbook and outstanding validation. This is not blanket control closure.

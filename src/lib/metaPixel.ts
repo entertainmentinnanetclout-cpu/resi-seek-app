@@ -21,13 +21,17 @@ export const MARKETING_PREFERENCES_EVENT = "reskonnect:open-marketing-preference
 
 export const getMarketingConsent = (): MarketingConsent => {
   if (typeof window === "undefined") return null;
-  const value = window.localStorage.getItem(MARKETING_CONSENT_KEY);
-  return value === "granted" || value === "denied" ? value : null;
+  try {
+    const value = window.localStorage.getItem(MARKETING_CONSENT_KEY);
+    return value === "granted" || value === "denied" ? value : null;
+  } catch { return null; }
 };
 
 export const setMarketingConsent = (value: Exclude<MarketingConsent, null>) => {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(MARKETING_CONSENT_KEY, value);
+  try { window.localStorage.setItem(MARKETING_CONSENT_KEY, value); } catch { return; }
+  if (value === "denied") window.fbq?.("consent", "revoke");
+  else window.fbq?.("consent", "grant");
   window.dispatchEvent(new CustomEvent(MARKETING_CONSENT_EVENT, { detail: value }));
 };
 
@@ -73,7 +77,6 @@ const safeParams = (params?: Record<string, unknown>) => {
     "content_category",
     "content_type",
     "content_ids",
-    "search_string",
     "value",
     "currency",
     "status",

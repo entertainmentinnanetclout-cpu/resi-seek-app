@@ -1,3 +1,4 @@
+import {safeLocalReturnPath} from "@/lib/security/safeLocalReturnPath";
 import SEO from "@/components/SEO";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -36,16 +37,6 @@ const APPLICANT_STAGES = [
   ["other", "Other"],
 ] as const;
 
-const safeLocalReturnPath = (value: string | null) => {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
-  try {
-    const parsed = new URL(value, window.location.origin);
-    if (parsed.origin !== window.location.origin) return null;
-    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
-  } catch {
-    return null;
-  }
-};
 
 const DIRECT_REF_KEY = "rk_pending_direct_ref";
 

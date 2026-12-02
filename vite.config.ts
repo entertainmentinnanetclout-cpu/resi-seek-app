@@ -160,6 +160,7 @@ export default defineConfig(({ mode }) => {
       ],
     },
     build: {
+      sourcemap: false,
       chunkSizeWarningLimit: 950,
       rollupOptions: {
         output: {
