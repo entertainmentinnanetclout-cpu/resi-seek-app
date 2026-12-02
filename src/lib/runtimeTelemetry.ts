@@ -46,8 +46,8 @@ export async function recordMobileRuntime(
     await (supabase as any).rpc("record_mobile_runtime_event",{
       p_event_type:eventMapping[eventType],
       p_platform:runtimePlatform(),
-      p_release:isNativeApp()?"1.1.8":"web",
-      p_version_code:isNativeApp()?11:null,
+      p_release: isNativeApp() ? "1.1.8" : "web",
+      p_version_code: isNativeApp() ? 11 : null,
       p_stage:stage.slice(0,80),
       p_message:null,
       p_metadata:safeMetadata(metadata),
