@@ -1,0 +1,14 @@
+/* Identical groups move from left to right; static, scrollable alternative for reduced motion. */
+.rk-partner-viewport { overflow: hidden; container-type: inline-size; }
+.rk-partner-track { display: flex; width: max-content; animation: rk-partner-right 24s linear infinite; }
+.rk-partner-set { display: flex; flex: 0 0 auto; min-width: 100cqw; align-items: center; justify-content: space-around; gap: 1rem; padding-right: 1rem; }
+@keyframes rk-partner-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+.rk-partner-viewport:hover .rk-partner-track, .rk-partner-viewport:focus-within .rk-partner-track { animation-play-state: paused; }
+.rk-partner-viewport[data-paused="true"] { overflow-x: auto; }
+.rk-partner-viewport[data-paused="true"] .rk-partner-track { animation: none; transform: none; }
+.rk-partner-viewport[data-paused="true"] .rk-partner-copy { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rk-partner-viewport { overflow-x: auto; }
+  .rk-partner-track { animation: none; transform: none; }
+  .rk-partner-copy, .rk-partner-pause { display: none; }
+}
