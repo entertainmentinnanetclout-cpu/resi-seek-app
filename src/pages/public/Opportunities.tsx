@@ -2,6 +2,8 @@ import PublicLayout from "@/components/PublicLayout";
 import SEO from "@/components/SEO";
 import SeoInternalLinks from "@/components/seo/SeoInternalLinks";
 import OpportunityEngine from "@/components/opportunities/OpportunityEngine";
+import SeminarFeedback from "@/components/opportunities/SeminarFeedback";
+import InnovationNetwork from "@/components/opportunities/InnovationNetwork";
 import YouthSeminarRegistration from "@/components/opportunities/YouthSeminarRegistration";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -59,6 +61,8 @@ export const Opportunities = () => {
 
             <div className="mx-auto mt-10 max-w-7xl">
               <YouthSeminarRegistration />
+              <InnovationNetwork />
+              <SeminarFeedback/>
               <OpportunityEngine />
             </div>
           </div>

@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { SEMINAR_TITLE,SEMINAR_START,PARTICIPATION,TOPICS } from "@/features/opportunities/youthSeminar";
+import { SEMINAR_TITLE,SEMINAR_START,PARTICIPATION,TOPICS,downloadSeminarCalendar } from "@/features/opportunities/youthSeminar";
 
 export default function YouthSeminarRegistration(){
  const location=useLocation();const anchor=useRef<HTMLElement>(null);const lock=useRef(false);const requestId=useRef(crypto.randomUUID());
@@ -26,7 +26,7 @@ export default function YouthSeminarRegistration(){
  return <section ref={anchor} id="youth-seminar" className="mb-10 scroll-mt-28 overflow-hidden rounded-2xl border bg-card text-left">
   <div className="bg-[#071326] p-6 text-white sm:p-8"><p className="text-sm font-semibold text-[#F5B32F]">RESKONNECT × START TO UP INNOVATIONS</p><h2 className="mt-2 max-w-3xl text-2xl font-black sm:text-3xl">{SEMINAR_TITLE}</h2><p className="mt-3 text-sm font-semibold">Thursday, 10 December 2026 · 18:15–19:45 SAST · Online via Microsoft Teams</p><p className="mt-3 max-w-3xl text-sm leading-6 text-slate-200">Learn to use AI, identify gaps in traditional business systems, build websites, protect digital infrastructure, market new ventures and connect with an African youth innovation network for 2027.</p><Button className="mt-5" variant="hero" disabled={closed} onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} aria-controls="seminar-registration-form">{closed?"Registration closed":expanded?"Hide registration form":"Register or submit an idea"}</Button></div>
   <div id="seminar-registration-form" hidden={!expanded||closed}>
-   {receipt?<div role="status" className="p-6 sm:p-8"><h3 className="text-xl font-bold">Submission received</h3><p className="mt-2 text-sm">Reference: {receipt}. The organising team can review your registration and contact you by email. This is not a confirmed speaking slot or Teams invitation.</p></div>:<form onSubmit={submit} className="space-y-5 p-6 sm:p-8">
+   {receipt?<div role="status" className="p-6 sm:p-8"><h3 className="text-xl font-bold">Submission received</h3><p className="mt-2 text-sm">Reference: {receipt}. The organising team can review your registration and contact you by email. This is not a confirmed speaking slot or Teams invitation.</p><Button className="mt-4" variant="outline" onClick={downloadSeminarCalendar}>Add to calendar</Button><p className="mt-3 text-sm"><a className="underline" href="#innovation-network">Optional: create your innovation network profile</a></p></div>:<form onSubmit={submit} className="space-y-5 p-6 sm:p-8">
    <p className="text-sm text-muted-foreground">Open to students, young entrepreneurs, innovators and interested collaborators. If you are under 18, please ask a parent or guardian to register on your behalf using their contact details.</p>
    <div className="grid gap-4 sm:grid-cols-2">
     <label className="space-y-1 text-sm font-semibold">Full name <Input required minLength={2} maxLength={120} autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label>
