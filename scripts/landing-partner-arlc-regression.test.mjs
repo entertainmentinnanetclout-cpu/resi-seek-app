@@ -37,3 +37,9 @@ test("partner ribbon spans the landing width, centres short sets and animates ov
  assert.match(styles,/data-overflows="true"\]\[data-paused="false"/);
  assert.match(styles,/object-fit: contain/);
 });
+
+test("partner ribbon participates in visual studio flex ordering",()=>{
+ const landing=read("src/pages/Landing.tsx");
+ assert.match(landing,/partnerOrder = Math\.max\(0, \.\.\.\["hero","search","spotlight","top3"\]\.map\(key => byKey\[key\]\?\.position \|\| 0\)\)/);
+ assert.match(landing,/data-rk-partner-placement="after-residences"[^>]*style=\{\{order:partnerOrder\}\}/);
+});

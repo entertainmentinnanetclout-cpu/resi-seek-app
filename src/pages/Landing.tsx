@@ -72,6 +72,9 @@ const Landing = () => {
   const navigate = useNavigate();
   const livingSignals=usePublicLivingSignals();
   const {byKey,isPreview}=useVisualPageSections("landing");
+  // VisualPageBlock uses CSS flex order; DOM placement alone is not enough.
+  // Match the last priority accommodation section, using DOM order as the tie-break.
+  const partnerOrder = Math.max(0, ...["hero","search","spotlight","top3"].map(key => byKey[key]?.position || 0));
   const {residences:spotlightResidences,loading:spotlightLoading}=useLandingSpotlightResidences();
   const landlordRef = useRef<HTMLDivElement>(null);
 
@@ -212,7 +215,9 @@ const Landing = () => {
         <MonthlyTopThree signals={livingSignals} surface="landing" headline={byKey.top3?.headline} subtitle={byKey.top3?.subtitle}/>
         </VisualPageBlock>
 
-        <PartnerShowcase showMovingPartners marqueeOnly />
+        <div data-rk-partner-placement="after-residences" className="w-full min-w-0" style={{order:partnerOrder}}>
+          <PartnerShowcase showMovingPartners marqueeOnly />
+        </div>
 
         <VisualPageBlock page="landing" sectionKey="vision" slot={byKey["vision"]} preview={isPreview}>
         <section className="border-b bg-background py-9 md:py-14">

@@ -122,6 +122,11 @@ async function fulfillSupabase(route, authUnavailable = false) {
     };
   } else if ((path.includes("/rest/v1/residences") || path.includes("/rest/v1/reskonnect_public_catalog_v"))) {
     body = [residence];
+  } else if (path.endsWith("/rest/v1/partner_showcase")) {
+    body = [{id:"partner-fixture",slug:"fixture",name:"Fixture Partner",relationship_type:"partner",logo_url:"",website_url:null,is_featured:true,show_in_marquee:true,sort_order:1}];
+  } else if (path.endsWith("/rest/v1/rk_visual_page_sections") && url.searchParams.get("page_key")==="eq.landing") {
+    // Non-default positive positions replicate a saved visual editor layout.
+    body = ["hero","search","spotlight","top3","vision","cities","pillars","gmail-privacy","student-care","intake","automation","resmap","audience","trusted","categories","accreditation","about","landlord","benefits","faq","contact","seo-links"].map((section_key,i)=>({page_key:"landing",section_key,title:section_key,position:110+i*10,visible:true,required:true,editable_copy:false,headline:"",subtitle:""}));
   } else if (path.includes("/rest/v1/residence_room_types")) {
     body = [];
   } else if (path.includes("/rest/v1/resmap_campuses")) {
@@ -202,6 +207,18 @@ try {
             `${profile.name} ${routePath}: error boundary rendered`,
           );
           assert.deepEqual(errors, [], `${profile.name} ${routePath}: ${errors.join("; ")}`);
+
+          if(routePath === "/") {
+            await page.getByRole("heading",{name:"Our featured partners",exact:true}).waitFor({timeout:15_000});
+            await page.waitForFunction(()=>getComputedStyle(document.querySelector(\'[data-rk-visual-section="hero"]\')).order==="110",null,{timeout:15_000});
+            const placement=await page.evaluate(()=>{
+              const ribbon=document.querySelector("#landing-partners");
+              const keys=["hero","search","spotlight","top3"];
+              return {top:ribbon.getBoundingClientRect().top,bottoms:keys.map(key=>document.querySelector(`[data-rk-visual-section="${key}"]`).getBoundingClientRect().bottom),width:ribbon.getBoundingClientRect().width,viewport:document.documentElement.clientWidth};
+            });
+            assert.ok(placement.top>=Math.max(...placement.bottoms)-1,`${profile.name}: partner ribbon precedes accommodation content ${JSON.stringify(placement)}`);
+            assert.ok(placement.width>=placement.viewport-4,`${profile.name}: partner ribbon is not full width ${JSON.stringify(placement)}`);
+          }
 
           const overflow = await page.evaluate(() => ({
             viewport: document.documentElement.clientWidth,
