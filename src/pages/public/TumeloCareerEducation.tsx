@@ -42,9 +42,23 @@ const exploreLinks = [
   { title: "Student accommodation", description: "Continue your journey with verified accommodation options.", to: "/find" },
 ];
 
-const degreeVideoTitle = "Academic or Professional Degree: How to Choose the Right Path in South Africa";
+const degreeVideoTitle = "Academic or Professional Degree? How to Choose the Right Path in South Africa";
 const degreeVideoSrc = "/" + encodeURIComponent("Academic or Professional Degree How to Choose the Right Path in South Africa  Tumelo Sithole - Tumelo Sithole (1080p, h264).mp4");
 const degreeYoutubeSearch = "https://www.youtube.com/results?search_query=" + encodeURIComponent("Tumelo Sithole Academic or Professional Degree How to Choose the Right Path in South Africa");
+const degreeLessons = [
+  { title: "The qualification framework", description: "Understand the ten NQF levels, from Matric (level 4) to a doctorate (level 10)." },
+  { title: "Academic vs professional degrees", description: "Compare broad theoretical and research-based study with qualifications designed for a specific professional pathway." },
+  { title: "Professional registration and duration", description: "Explore medicine, law, engineering, accounting, pharmacy and teaching. Registration and supervised practice requirements depend on the role and regulator." },
+  { title: "Matric, APS and admission", description: "Check your degree admission status, institution-specific APS and subject requirements. Some applicants may qualify for mature-age exemption.", to: "/applications/aps-checker", action: "Check your APS" },
+  { title: "Funding and application planning", description: "Research NSFAS, Funza Lushaka, ISFAP and SAICA funding opportunities. Start early and confirm each provider's current deadlines.", to: "/bursaries", action: "Explore bursaries" },
+  { title: "Verify before paying", description: "Check the institution's status with DHET and the qualification on the NQF. Be cautious of guaranteed-admission claims." },
+];
+const degreeComparison = [
+  ["Focus", "Theory, research and transferable skills", "Preparation for a specific profession"],
+  ["Typical duration", "Often 3 years", "Often 4–6 years; training may follow"],
+  ["Career pathway", "Broad options and further study", "Defined professional route; registration may be required"],
+  ["Examples", "BA, general BSc", "MBChB, LLB, BEng, BPharm, BEd; accredited accounting pathways"],
+];
 const degreeNextSteps = [
   { title: "Explore bursaries", description: "Find funding opportunities and review eligibility before applying.", to: "/bursaries", action: "Find bursaries" },
   { title: "Apply to an institution", description: "Explore university and college applications, requirements and preparation.", to: "/applications", action: "Explore applications" },
@@ -125,7 +139,7 @@ const TumeloCareerEducation = () => {
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Featured career guidance</p>
                   <h2 id="degree-guide-title" className="mt-2 text-xl font-bold tracking-tight sm:text-3xl">{degreeVideoTitle}</h2>
-                  <p className="mt-2 text-sm text-muted-foreground">Presented by Tumelo Sithole</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-3"><div className="flex h-14 w-24 items-center justify-center rounded-lg bg-white p-2 ring-1 ring-black/5"><img src="/logo.png" alt="Tumelo Sithole logo" className="max-h-full max-w-full object-contain" decoding="async" /></div><p className="text-sm text-muted-foreground">Presented by Tumelo Sithole · Career &amp; Education</p></div>
                 </div>
                 <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
                   <div className="min-w-0 space-y-3">
@@ -139,12 +153,19 @@ const TumeloCareerEducation = () => {
                   </div>
                   <article className="min-w-0 rounded-xl border bg-muted/20 p-4 sm:p-5">
                     <div className="flex items-center gap-2"><BookOpen className="h-5 w-5 shrink-0 text-primary" /><h3 className="text-lg font-bold">About this video</h3></div>
-                    <p className="mt-3 text-sm leading-6 text-muted-foreground">Explore the choice between academic and professional degrees in South Africa and consider which route suits your career goals.</p>
-                    <h4 className="mt-5 text-sm font-bold">Questions to consider as you watch</h4>
+                    <p className="mt-3 text-sm leading-6 text-muted-foreground">Choosing the right qualification can shape your career entry points and future study options. Tumelo explains academic and professional degrees in South Africa, the NQF, professional registration, admission requirements, funding opportunities and how to verify institutions before paying.</p>
+                    <h4 className="mt-5 text-sm font-bold">Key learning areas</h4>
                     <ul className="mt-3 space-y-3 text-sm leading-6">
-                      {["What is the difference between academic and professional degrees?", "Which qualification aligns with your intended career?", "What funding options and application requirements should you research?"].map((point) => <li key={point} className="flex items-start gap-2"><CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-primary" /><span>{point}</span></li>)}
+                      {degreeLessons.map((lesson) => <li key={lesson.title} className="flex items-start gap-2"><CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-primary" /><span>{lesson.title}</span></li>)}
                     </ul>
                   </article>
+                </div>
+                <div className="space-y-4 border-t pt-5">
+                  <h3 className="text-lg font-bold sm:text-xl">Video guide: what you will learn</h3>
+                  <p className="text-sm text-muted-foreground">A summary of the lesson in its original topic order, not a verbatim transcript.</p>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{degreeLessons.map((lesson, index) => <article key={lesson.title} className="min-w-0 rounded-xl border bg-background p-4"><p className="text-xs font-semibold text-primary">Lesson {index + 1}</p><h4 className="mt-1 font-bold">{lesson.title}</h4><p className="mt-2 text-sm leading-6 text-muted-foreground">{lesson.description}</p>{lesson.to && <Link to={lesson.to} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary">{lesson.action}<ArrowRight className="h-4 w-4" /></Link>}</article>)}</div>
+                  <div className="rounded-xl border p-4 sm:p-5"><h4 className="font-bold">Academic or professional: compare your options</h4><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm"><thead><tr className="border-b"><th scope="col" className="p-2">Feature</th><th scope="col" className="p-2">Academic</th><th scope="col" className="p-2">Professional</th></tr></thead><tbody>{degreeComparison.map(([feature, academic, professional]) => <tr key={feature} className="border-b last:border-0"><th scope="row" className="p-2 align-top font-medium">{feature}</th><td className="p-2 align-top text-muted-foreground">{academic}</td><td className="p-2 align-top text-muted-foreground">{professional}</td></tr>)}</tbody></table></div><p className="mt-3 text-xs text-muted-foreground">These are general patterns, not fixed rules. Check the specific programme and professional body's requirements.</p></div>
+                  <div className="rounded-xl bg-muted/40 p-4"><h4 className="font-bold">Tumelo's practical advice</h4><p className="mt-2 text-sm leading-6 text-muted-foreground">Choose for career fit, not prestige. Discuss options early with your family, check APS and subject requirements, prepare funding applications early and verify qualifications before paying. Application windows vary by institution and funding scheme; confirm current dates directly.</p><div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-primary"><a href="https://www.saqa.org.za/" target="_blank" rel="noopener noreferrer" className="underline">Verify qualifications (SAQA)</a><a href="https://www.dhet.gov.za/" target="_blank" rel="noopener noreferrer" className="underline">Check institutions (DHET)</a><a href="https://tumelosithole.co.za/" target="_blank" rel="noopener noreferrer" className="underline">Tumelo's guidance website</a></div></div>
                 </div>
                 <div className="border-t pt-5">
                   <h3 className="text-lg font-bold sm:text-xl">Put your career plans into action</h3>
