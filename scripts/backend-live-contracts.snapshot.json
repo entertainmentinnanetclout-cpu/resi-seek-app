@@ -6402,6 +6402,6 @@
       "innovation_demo_showcase"
     ],
     "migration": "20261205175923",
-    "evidence": "Additive migration applied successfully; live policy tests pending."
+    "evidence": "Live RLS enabled on all nine tables; anonymous SELECT privileges limited to published learning/events/showcase. Eight published lessons and one unpublished Demo Day verified. Rolled-back two-user QA passed: learning progress, venture creation, mentor request and acceptance, cross-user private record isolation, score/staff-note forgery blocked, pitch/RSVP intake, draft isolation, showcase and automatic withdrawal. No security-advisor entries for the new tables/functions."
   }
 }
