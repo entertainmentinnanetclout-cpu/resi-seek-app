@@ -122,6 +122,12 @@ async function fulfillSupabase(route, authUnavailable = false) {
     };
   } else if ((path.includes("/rest/v1/residences") || path.includes("/rest/v1/reskonnect_public_catalog_v"))) {
     body = [residence];
+  } else if (path.includes("/rest/v1/rk_visual_page_sections") && url.searchParams.get("page_key")==="eq.landing") {
+    // Deliberately use nonzero positions; DOM order alone does not establish
+    // visual order in the landing page's flex column.
+    body = ["hero","search","spotlight","top3","vision","cities","pillars","gmail-privacy","student-care","intake","automation","resmap","audience","trusted","categories","accreditation","about","landlord","benefits","faq","contact","seo-links"].map((key,i)=>({page_key:"landing",section_key:key,title:key,position:(i+1)*10,visible:true,required:true,editable_copy:false,headline:"",subtitle:""}));
+  } else if (path.includes("/rest/v1/partner_showcase")) {
+    body = ["Start To Up","Campbites","Tumelo Sithole"].map((name,i)=>({id:"fixture-partner-"+i,slug:"fixture-"+i,name,relationship_type:"partner",logo_url:"/logo.png",website_url:"/career-education/tumelo",show_in_marquee:true,is_featured:true,is_published:true,sort_order:i}));
   } else if (path.includes("/rest/v1/residence_room_types")) {
     body = [];
   } else if (path.includes("/rest/v1/resmap_campuses")) {
@@ -211,6 +217,21 @@ try {
           }));
           assert.ok(overflow.html <= overflow.viewport + 4, `${profile.name} ${routePath}: html horizontal overflow ${JSON.stringify(overflow)}`);
           assert.ok(overflow.body <= overflow.viewport + 4, `${profile.name} ${routePath}: body horizontal overflow ${JSON.stringify(overflow)}`);
+          if(routePath==="/"){
+            await page.locator("#landing-partners .rk-partner-logo").first().waitFor({timeout:15000});
+            await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-rk-visual-section="hero"]')).order==="10",null,{timeout:15000});
+            const ribbon=await page.evaluate(()=>{
+              const hero=document.querySelector('[data-rk-visual-section="hero"]');
+              const top=document.querySelector('[data-rk-visual-section="top3"]');
+              const band=document.querySelector("#landing-partners");
+              const logo=band.querySelector(".rk-partner-logo");
+              return {heroBottom:hero.getBoundingClientRect().bottom,topBottom:top.getBoundingClientRect().bottom,ribbonTop:band.getBoundingClientRect().top,ribbonWidth:band.getBoundingClientRect().width,ribbonHeight:band.getBoundingClientRect().height,logoHeight:logo.getBoundingClientRect().height,viewport:document.documentElement.clientWidth};
+            });
+            assert.ok(ribbon.ribbonTop>=Math.max(ribbon.heroBottom,ribbon.topBottom)-1,`Partner ribbon above primary residences: ${JSON.stringify(ribbon)}`);
+            assert.ok(ribbon.ribbonWidth>=ribbon.viewport-4,`Partner ribbon not full width: ${JSON.stringify(ribbon)}`);
+            assert.ok(ribbon.logoHeight<=49&&ribbon.ribbonHeight<=110,`Partner ribbon too large: ${JSON.stringify(ribbon)}`);
+            console.log("PASS",profile.name,"partner ribbon visual order and compact dimensions",JSON.stringify(ribbon));
+          }
           console.log("PASS", profile.name, routePath);
         } catch (error) {
           const message = error instanceof Error ? error.stack || error.message : String(error);
