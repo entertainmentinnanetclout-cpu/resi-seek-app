@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpRight, ExternalLink, Handshake, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase, EXTERNAL_SUPABASE_URL, EXTERNAL_SUPABASE_ANON_KEY } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
@@ -38,29 +38,52 @@ const relationshipLabel = (item: ShowcaseItem) => {
 const PartnerMark = ({ name, logo, href, duplicate = false }: { name: string; logo?: string; href?: string | null; duplicate?: boolean }) => {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [logo]);
-  const body = <div className="flex h-24 w-44 shrink-0 flex-col items-center justify-center gap-2 rounded-xl border bg-white px-4 py-3 text-slate-900 sm:w-52">
-    {logo && !failed ? <img src={logo} alt="" className="h-12 w-full object-contain" decoding="async" onError={() => setFailed(true)} /> : null}
-    <span className="text-center text-xs font-semibold">{name}</span>
+  const body = <div className="rk-partner-mark">
+    {logo && !failed ? <img src={logo} alt="" className="rk-partner-logo" decoding="async" onError={() => setFailed(true)} /> : null}
+    <span className={logo && !failed ? "sr-only" : "rk-partner-name"}>{name}</span>
   </div>;
   const target = safePublicLink(href || "");
   if (!target) return body;
-  const cls = "shrink-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
+  const cls = "rk-partner-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
   return target.startsWith("/") ? <Link to={target} className={cls} tabIndex={duplicate ? -1 : undefined}>{body}</Link> : <a href={target} target="_blank" rel="noopener noreferrer" className={cls} tabIndex={duplicate ? -1 : undefined}>{body}</a>;
 };
 
 const MovingPartners = ({ items }: { items: ShowcaseItem[] }) => {
   const [paused, setPaused] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const [duration,setDuration] = useState(24);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const groupRef = useRef<HTMLDivElement>(null);
   const marks = items.filter(item => item.show_in_marquee).sort((a,b) => a.sort_order-b.sort_order).map(item => ({ id: item.id, name: item.name, logo: item.logo_url, href: item.website_url }));
+  useLayoutEffect(() => {
+    const viewport=viewportRef.current, group=groupRef.current;
+    if(!viewport||!group)return;
+    const measure=()=>{
+      const width=group.getBoundingClientRect().width;
+      const next=width>viewport.clientWidth+1;
+      setOverflows(next);
+      // Maintain a consistent speed as more partners are added.
+      setDuration(Math.max(12,width/42));
+    };
+    measure();
+    if(typeof ResizeObserver!=="undefined"){
+      const observer=new ResizeObserver(measure);
+      observer.observe(viewport);observer.observe(group);
+      return()=>observer.disconnect();
+    }
+    window.addEventListener("resize",measure);
+    return()=>window.removeEventListener("resize",measure);
+  },[marks.length]);
   if (!marks.length) return null;
-  return <section aria-label="Featured partners" className="rounded-2xl border bg-card p-4 sm:p-5">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h3 className="text-sm font-bold uppercase tracking-wider text-primary">Our featured partners</h3>
-      <button type="button" aria-pressed={paused} onClick={() => setPaused((value) => !value)} className="rk-partner-pause rounded-md border px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{paused ? "Resume animation" : "Pause animation"}</button>
+  return <section aria-label="Featured partners" className="rk-partner-band">
+    <div className="rk-partner-heading">
+      <h2 className="text-sm font-semibold uppercase tracking-wider">Our featured partners</h2>
+      {overflows && <button type="button" aria-pressed={paused} onClick={() => setPaused((value) => !value)} className="rk-partner-pause text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{paused ? "Resume animation" : "Pause animation"}</button>}
     </div>
-    <div className="rk-partner-viewport" data-paused={paused}>
-      <div className="rk-partner-track">
-        <div className="rk-partner-set">{marks.map((mark) => <PartnerMark key={mark.id} {...mark} />)}</div>
-        <div className="rk-partner-set rk-partner-copy" aria-hidden="true">{marks.map((mark) => <PartnerMark key={mark.id} {...mark} duplicate />)}</div>
+    <div ref={viewportRef} className="rk-partner-viewport" data-overflows={overflows} data-paused={paused}>
+      <div className="rk-partner-track" style={{animationDuration:`${duration}s`}}>
+        <div ref={groupRef} className="rk-partner-set">{marks.map((mark) => <PartnerMark key={mark.id} {...mark} />)}</div>
+        {overflows && <div className="rk-partner-set rk-partner-copy" aria-hidden="true">{marks.map((mark) => <PartnerMark key={mark.id} {...mark} duplicate />)}</div>}
       </div>
     </div>
   </section>;
@@ -111,8 +134,8 @@ const PartnerShowcase = ({ showMovingPartners = false, marqueeOnly = false }: { 
 
   if(marqueeOnly){
     if(loadState==="ready"&&!items.some(item=>item.show_in_marquee))return null;
-    return <div id="landing-partners" className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8">
-      {items.some(item=>item.show_in_marquee)?<MovingPartners items={items}/>:<section aria-label="Featured partners" className="rounded-xl border bg-card p-5"><h2 className="text-sm font-bold">Our featured partners</h2>{loadState==="error"?<div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><p>Partner logos could not load.</p><button type="button" className="font-semibold text-primary underline" onClick={()=>{setLoadState("loading");setRetry(n=>n+1)}}>Retry</button></div>:<div role="status" className="mt-3 flex gap-3 overflow-hidden">{[0,1,2].map(i=><div key={i} className="h-24 w-44 shrink-0 animate-pulse rounded-lg bg-muted"/>)}<span className="sr-only">Loading featured partners</span></div>}</section>}
+    return <div id="landing-partners" className="w-full min-w-0">
+      {items.some(item=>item.show_in_marquee)?<MovingPartners items={items}/>:<section aria-label="Featured partners" className="rk-partner-band px-5 text-center"><h2 className="text-sm font-bold">Our featured partners</h2>{loadState==="error"?<div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><p>Partner logos could not load.</p><button type="button" className="font-semibold text-primary underline" onClick={()=>{setLoadState("loading");setRetry(n=>n+1)}}>Retry</button></div>:<div role="status" className="mt-3 flex justify-center gap-8 overflow-hidden">{[0,1,2].map(i=><div key={i} className="h-20 w-44 shrink-0 animate-pulse rounded-lg bg-slate-100"/>)}<span className="sr-only">Loading featured partners</span></div>}</section>}
     </div>;
   }
   if (!items.length) return null;
