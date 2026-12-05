@@ -6,16 +6,16 @@
   background: #fff;
   color: #18263a;
   border-block: 1px solid #e5e7eb;
-  padding: clamp(18px, 2.4vw, 32px) 0;
+  padding: clamp(8px, 1vw, 12px) 0;
 }
 .rk-partner-heading {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  gap: 4px 16px;
   padding-inline: 16px;
-  margin-bottom: 12px;
+  margin-bottom: 4px;
 }
 .rk-partner-viewport {
   width: 100%;
@@ -32,27 +32,27 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: clamp(24px, 5vw, 84px);
-  padding-inline: clamp(12px, 2.5vw, 42px);
+  gap: clamp(12px, 2.8vw, 36px);
+  padding-inline: clamp(8px, 1.4vw, 18px);
 }
 .rk-partner-mark {
   display: flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: clamp(156px, 18vw, 272px);
-  min-height: clamp(76px, 9vw, 126px);
-  padding: 6px;
+  width: clamp(84px, 10vw, 144px);
+  min-height: clamp(42px, 4vw, 54px);
+  padding: 2px;
   text-align: center;
 }
 .rk-partner-logo {
   display: block;
   width: 100%;
-  height: clamp(68px, 8vw, 112px);
+  height: clamp(36px, 3.5vw, 48px);
   object-fit: contain;
 }
 .rk-partner-name {
-  font-size: clamp(16px, 1.8vw, 24px);
+  font-size: clamp(12px, 1.2vw, 14px);
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;

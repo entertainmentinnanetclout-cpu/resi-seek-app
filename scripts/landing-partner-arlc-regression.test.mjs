@@ -37,3 +37,12 @@ test("partner ribbon spans the landing width, centres short sets and animates ov
  assert.match(styles,/data-overflows="true"\]\[data-paused="false"/);
  assert.match(styles,/object-fit: contain/);
 });
+
+test("partner ribbon uses the primary blocks' actual CSS order rather than default zero",()=>{
+ const landing=read("src/pages/Landing.tsx");
+ const styles=read("src/components/landing/partner-marquee.css");
+ assert.match(landing,/partnerRibbonOrder=Math\.max\(\.\.\.\["hero","search","spotlight","top3"\]\.map\(key=>byKey\[key\]\?\.position\|\|0\)\)/);
+ assert.match(landing,/style=\{\{order:partnerRibbonOrder\}\}>\s*<PartnerShowcase showMovingPartners marqueeOnly/);
+ assert.match(styles,/height: clamp\(36px, 3\.5vw, 48px\)/);
+ assert.match(styles,/width: clamp\(84px, 10vw, 144px\)/);
+});

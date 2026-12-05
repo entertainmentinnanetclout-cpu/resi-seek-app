@@ -77,7 +77,7 @@ const MovingPartners = ({ items }: { items: ShowcaseItem[] }) => {
   if (!marks.length) return null;
   return <section aria-label="Featured partners" className="rk-partner-band">
     <div className="rk-partner-heading">
-      <h2 className="text-sm font-semibold uppercase tracking-wider">Our featured partners</h2>
+      <h2 className="text-xs font-semibold uppercase tracking-wider">Our featured partners</h2>
       {overflows && <button type="button" aria-pressed={paused} onClick={() => setPaused((value) => !value)} className="rk-partner-pause text-xs font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{paused ? "Resume animation" : "Pause animation"}</button>}
     </div>
     <div ref={viewportRef} className="rk-partner-viewport" data-overflows={overflows} data-paused={paused}>
@@ -135,7 +135,7 @@ const PartnerShowcase = ({ showMovingPartners = false, marqueeOnly = false }: { 
   if(marqueeOnly){
     if(loadState==="ready"&&!items.some(item=>item.show_in_marquee))return null;
     return <div id="landing-partners" className="w-full min-w-0">
-      {items.some(item=>item.show_in_marquee)?<MovingPartners items={items}/>:<section aria-label="Featured partners" className="rk-partner-band px-5 text-center"><h2 className="text-sm font-bold">Our featured partners</h2>{loadState==="error"?<div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><p>Partner logos could not load.</p><button type="button" className="font-semibold text-primary underline" onClick={()=>{setLoadState("loading");setRetry(n=>n+1)}}>Retry</button></div>:<div role="status" className="mt-3 flex justify-center gap-8 overflow-hidden">{[0,1,2].map(i=><div key={i} className="h-20 w-44 shrink-0 animate-pulse rounded-lg bg-slate-100"/>)}<span className="sr-only">Loading featured partners</span></div>}</section>}
+      {items.some(item=>item.show_in_marquee)?<MovingPartners items={items}/>:<section aria-label="Featured partners" className="rk-partner-band px-5 text-center"><h2 className="text-sm font-bold">Our featured partners</h2>{loadState==="error"?<div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><p>Partner logos could not load.</p><button type="button" className="font-semibold text-primary underline" onClick={()=>{setLoadState("loading");setRetry(n=>n+1)}}>Retry</button></div>:<div role="status" className="mt-1 flex justify-center gap-4 overflow-hidden">{[0,1,2].map(i=><div key={i} className="h-12 w-28 shrink-0 animate-pulse rounded bg-slate-100"/>)}<span className="sr-only">Loading featured partners</span></div>}</section>}
     </div>;
   }
   if (!items.length) return null;
