@@ -24,8 +24,11 @@ Deno.serve(async(req:Request)=>{
  if(!["response","invitation","reminder","followup"].includes(purpose))return json({error:"Invalid email purpose"},400);
  const note=input.message.replace(/\r/g,"").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g,"").trim();
  if(note.length<8||note.length>2500)return json({error:"Message must contain 8 to 2500 characters"},400);
- const {data:r,error:rError}=await db.from("seminar_registrations").select("id,full_name,email,contact_consent").eq("id",input.registration_id).maybeSingle();
+ const {data:r,error:rError}=await db.from("seminar_registrations").select("id,full_name,email,contact_consent,status,attendance").eq("id",input.registration_id).maybeSingle();
  if(rError||!r||!r.contact_consent||!email(r.email))return json({error:"No eligible registration found"},404);
+ if(purpose!=="response"&&r.status==="closed")return json({error:"Registration is closed"},409);
+ if(purpose==="reminder"){const now=Date.now(),start=Date.parse("2026-12-10T18:15:00+02:00");if(now<start-86400000||now>=start)return json({error:"Reminder window is not open"},409);const {data:invited,error:inviteError}=await db.from("seminar_email_attempts").select("id").eq("registration_id",r.id).eq("purpose","invitation").eq("delivery_status","sent").limit(1);if(inviteError||!invited?.length)return json({error:"No confirmed invitation"},409);}
+ if(purpose==="followup"&&(Date.now()<Date.parse("2026-12-10T19:45:00+02:00")||r.attendance!=="attended"))return json({error:"Follow-up is restricted to recorded attendees after the event"},409);
  const recipient=r.email,name=String(r.full_name).replace(/[\r\n<>]/g," ").slice(0,120);
  let joining="";
  if(["invitation","reminder"].includes(purpose)){
@@ -35,7 +38,10 @@ Deno.serve(async(req:Request)=>{
  }
  const body=["Hello "+name+",","",note,...(joining?["","Join Microsoft Teams: "+joining,"Thursday, 10 December 2026 · 18:15–19:45 SAST"]:[]),"","Kind regards,","ResKonnect & Start to Up Innovations","Youth Entrepreneurship and Innovation Seminar","This is a service message about your seminar registration."].join("\n");
  const hint=recipient.slice(0,2)+"***@"+recipient.split("@")[1];
- if(input.action==="preview")return json({subject,body,recipient_hint:hint});
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([actor,recipient,purpose,subject,body])));
+ const preview_hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");
+ if(input.action==="preview")return json({subject,body,recipient_hint:hint,preview_hash});
+ if(purpose!=="response"&&input.preview_hash!==preview_hash)return json({error:"Message or meeting details changed. Preview again before sending."},409);
  if(!uuid(input.idempotency_key))return json({error:"Invalid send request ID"},400);
  const {data:conn,error:ce}=await db.from("landlord_gmail_connections").select("enabled").eq("user_id",actor).maybeSingle();
  if(ce||!conn?.enabled)return json({error:"Connect Gmail in the existing Email & Gmail settings before sending"},409);

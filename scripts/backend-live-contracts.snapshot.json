@@ -418,6 +418,7 @@
     "seller_kyc_log",
     "seller_payouts",
     "seminar_email_attempts",
+    "seminar_feedback",
     "seminar_launch_settings",
     "seminar_registrations",
     "seo_audit_log",
