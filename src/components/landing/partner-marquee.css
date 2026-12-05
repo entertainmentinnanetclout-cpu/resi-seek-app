@@ -1,14 +1,38 @@
-/* Identical groups move from left to right; static, scrollable alternative for reduced motion. */
-.rk-partner-viewport { overflow: hidden; container-type: inline-size; }
-.rk-partner-track { display: flex; width: max-content; animation: rk-partner-right 24s linear infinite; }
-.rk-partner-set { display: flex; flex: 0 0 auto; min-width: 100cqw; align-items: center; justify-content: space-around; gap: 1rem; padding-right: 1rem; }
+/* Full-bleed partner band. Natural group width determines whether motion is needed. */
+.rk-partner-band {
+  width: 100%;
+  min-width: 0;
+  background: #fff;
+  color: #071326;
+  border-block: 1px solid #e5e7eb;
+  padding-block: clamp(1.25rem, 2.6vw, 2.5rem);
+}
+.rk-partner-heading { position: relative; display: flex; align-items: center; justify-content: center; gap: .75rem; flex-wrap: wrap; padding-inline: 1rem; margin-bottom: 1rem; }
+.rk-partner-pause { color: #475569; text-decoration: underline; text-underline-offset: 3px; }
+.rk-partner-viewport { width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-inline: contain; }
+.rk-partner-track { display: flex; width: max-content; margin-inline: auto; align-items: center; }
+.rk-partner-set { display: flex; flex: none; width: max-content; align-items: center; gap: clamp(1.5rem, 4vw, 4.5rem); padding-inline: clamp(.75rem, 2vw, 2.25rem); }
+.rk-partner-mark { display: flex; flex: none; width: clamp(11rem, 20vw, 18rem); min-height: clamp(8rem, 13vw, 12rem); flex-direction: column; align-items: center; justify-content: center; gap: .65rem; padding: .5rem; text-align: center; }
+.rk-partner-logo { display: block; width: 100%; height: clamp(5.5rem, 10vw, 9rem); object-fit: contain; }
+.rk-partner-label { font-size: .875rem; line-height: 1.4; font-weight: 600; color: #475569; }
+.rk-partner-name-only { max-width: 100%; overflow-wrap: anywhere; font-weight: 700; font-size: clamp(1.1rem, 2vw, 1.6rem); line-height: 1.25; }
+.rk-partner-link { display: block; flex: none; border-radius: .5rem; }
+.rk-partner-link:hover .rk-partner-label { text-decoration: underline; }
+.rk-partner-copy { display: none; }
+.rk-partner-viewport[data-overflow="true"] .rk-partner-track { margin-inline: 0; }
+.rk-partner-viewport[data-moving="true"] { overflow-x: hidden; }
+.rk-partner-viewport[data-moving="true"] .rk-partner-track { animation-name: rk-partner-right; animation-timing-function: linear; animation-iteration-count: infinite; }
+.rk-partner-viewport[data-moving="true"] .rk-partner-copy { display: flex; }
 @keyframes rk-partner-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
-.rk-partner-viewport:hover .rk-partner-track, .rk-partner-viewport:focus-within .rk-partner-track { animation-play-state: paused; }
-.rk-partner-viewport[data-paused="true"] { overflow-x: auto; }
-.rk-partner-viewport[data-paused="true"] .rk-partner-track { animation: none; transform: none; }
-.rk-partner-viewport[data-paused="true"] .rk-partner-copy { display: none; }
+@media (hover: hover) {
+  .rk-partner-viewport:hover .rk-partner-track { animation-play-state: paused; }
+}
+/* Keyboard users see the original group, and can scroll to focused links. */
+.rk-partner-viewport:focus-within { overflow-x: auto; }
+.rk-partner-viewport:focus-within .rk-partner-track { animation: none; transform: none; }
+.rk-partner-viewport:focus-within .rk-partner-copy { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .rk-partner-viewport { overflow-x: auto; }
-  .rk-partner-track { animation: none; transform: none; }
-  .rk-partner-copy, .rk-partner-pause { display: none; }
+  .rk-partner-viewport[data-moving="true"] { overflow-x: auto; }
+  .rk-partner-viewport[data-moving="true"] .rk-partner-track { animation: none; transform: none; }
+  .rk-partner-viewport[data-moving="true"] .rk-partner-copy, .rk-partner-pause { display: none; }
 }
