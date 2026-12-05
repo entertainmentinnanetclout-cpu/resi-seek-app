@@ -58,12 +58,13 @@ export const Opportunities = () => {
               <p className="mx-auto mt-4 max-w-3xl text-base leading-7 text-muted-foreground md:text-xl">
                 Search current bursaries, graduate programmes, WIL pathways and student opportunities. ResKonnect shows verification context and, when you sign in, relevance guidance based on your saved profile—not a claim that you are eligible or selected.
               </p>
+              <Button asChild className="mt-5"><Link to="/opportunities#innovation-academy"><GraduationCap className="mr-2 h-4 w-4"/>Browse free courses</Link></Button>
             </div>
 
             <div className="mx-auto mt-10 max-w-7xl">
               <YouthSeminarRegistration />
-              <InnovationNetwork />
               <InnovationAcademy/>
+              <InnovationNetwork />
               <SeminarFeedback/>
               <OpportunityEngine />
             </div>

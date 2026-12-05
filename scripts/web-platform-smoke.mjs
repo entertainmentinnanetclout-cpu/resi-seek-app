@@ -109,6 +109,11 @@ async function fulfillSupabase(route, authUnavailable = false) {
     body = { session: null, user: null };
   } else if (path.includes("/rest/v1/rpc/get_my_access_context")) {
     body = {};
+  } else if (path.endsWith("/rest/v1/innovation_learning")) {
+    body = [{id:"course-fixture",title:"Fixture AI course",track:"AI",kind:"lesson",summary:"A public learning resource",content:"Complete this exercise.",resource_url:"",starts_at:null,minutes:25,sort_order:1,published:true}];
+  } else if (path.endsWith("/rest/v1/innovation_demo_events")) {
+    // A failure in an unrelated programme service must not suppress free courses.
+    return route.fulfill({status:503,contentType:"application/json",headers:corsHeaders,body:JSON.stringify({message:"fixture Demo Day outage"})});
   } else if (path.includes("/rest/v1/rpc/reskonnect_opportunity_feed")) {
     body = { items: [{ id: "opp-public-1", title: "Fixture Opportunity", organisation: "ResKonnect", to_path: "/opportunities", match_reason: "Public fixture" }] };
   } else if (path.includes("/rest/v1/rpc/virtual_tour_public_snapshot")) {
@@ -217,6 +222,13 @@ try {
           }));
           assert.ok(overflow.html <= overflow.viewport + 4, `${profile.name} ${routePath}: html horizontal overflow ${JSON.stringify(overflow)}`);
           assert.ok(overflow.body <= overflow.viewport + 4, `${profile.name} ${routePath}: body horizontal overflow ${JSON.stringify(overflow)}`);
+          if(routePath==="/opportunities"){
+            await page.getByRole("heading",{name:"Free courses & Innovation Build Lab"}).waitFor({timeout:15000});
+            await page.getByText("Fixture AI course",{exact:false}).first().waitFor({state:"visible",timeout:15000});
+            assert.equal(await page.getByTestId("innovation-course-count").innerText(),"1 published learning items");
+            assert.equal(await page.getByRole("link",{name:"Browse free courses"}).count(),1);
+            console.log("PASS",profile.name,"public course visible without expanding despite unrelated Demo Day failure");
+          }
           if(routePath==="/"){
             await page.locator("#landing-partners .rk-partner-logo").first().waitFor({timeout:15000});
             await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-rk-visual-section="hero"]')).order==="10",null,{timeout:15000});
