@@ -28,6 +28,7 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
 
   const publicNavItems = [
     { icon: Search, label: "Find My Res", path: "/findmyres" },
+    { icon: Search, label: "TUT campus residences", path: "/findmyres#tut-campus-residences" },
     { icon: Sparkles, label: "Khanyisa AI", path: "/findmyres#khanyisa-chat" },
     { icon: FileText, label: "Apply", path: "/apply" },
     { icon: BriefcaseBusiness, label: "Opportunities", path: "/opportunities" },

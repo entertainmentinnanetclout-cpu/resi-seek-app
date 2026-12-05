@@ -1,5 +1,5 @@
 import { SlidersHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,7 @@ export function FilterBottomSheet({
   resultCount,
 }: FilterBottomSheetProps) {
   const [open, setOpen] = useState(false);
+  const dragStart=useRef<number|null>(null);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
@@ -42,12 +43,13 @@ export function FilterBottomSheet({
           )}
         </Button>
       </SheetTrigger>
-      <SheetContent side="bottom" className="h-[85vh] rounded-t-2xl pt-4">
+      <SheetContent side="bottom" className="h-[85dvh] rounded-t-2xl pt-2">
+        <div aria-hidden="true" className="mx-auto mb-2 flex h-8 w-20 touch-none items-center justify-center" onPointerDown={e=>{dragStart.current=e.clientY;e.currentTarget.setPointerCapture(e.pointerId);}} onPointerCancel={()=>{dragStart.current=null;}} onPointerUp={e=>{if(dragStart.current!==null&&e.clientY-dragStart.current>60)setOpen(false);dragStart.current=null;}}><span className="h-1.5 w-10 rounded-full bg-muted-foreground/40"/></div>
         <SheetHeader className="pb-2">
           <SheetTitle>Filters</SheetTitle>
           <SheetDescription>Refine your search to find the perfect residence</SheetDescription>
         </SheetHeader>
-        <div className="overflow-y-auto h-[calc(100%-120px)]">
+        <div className="overflow-y-auto h-[calc(100%-156px)]">
           <FilterSidebar
             filters={filters}
             updateFilter={updateFilter}
@@ -56,7 +58,7 @@ export function FilterBottomSheet({
             sections={sections}
           />
         </div>
-        <div className="absolute bottom-0 left-0 right-0 p-4 bg-background border-t">
+        <div className="absolute bottom-0 left-0 right-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-background border-t">
           <Button className="w-full h-12 text-base" onClick={() => setOpen(false)}>
             Show {resultCount} Results
           </Button>

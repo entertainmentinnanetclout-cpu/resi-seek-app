@@ -27,7 +27,7 @@ export default function ResidenceDiscoveryCard({residence,layout="compact",ratin
  className={`rk-physical-card rk-motion-card group relative isolate flex min-w-0 flex-1 overflow-hidden rounded-t-[22px] border-0 bg-white text-[#111e36] shadow-[0_10px_28px_rgba(14,29,54,.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_42px_rgba(14,29,54,.15)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#eea630] ${horizontal?"flex-row":"flex-col"} ${className}`}>
   <div className={`relative shrink-0 overflow-hidden bg-[#e8e9e7] ${horizontal?"w-[39%] min-h-[165px] sm:w-[45%]":editorial?"aspect-[16/11] w-full":"aspect-[5/3] w-full"}`}>
    {photo?<img src={photo} alt={`Photo of ${residence.name}`} loading="lazy" decoding="async"
-     className="h-full w-full object-cover transition-transform duration-500 motion-safe:group-hover:scale-[1.06]"
+     className="h-full w-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.025]"
      onError={e=>{e.currentTarget.style.display="none";}}/>:
     <div className="absolute inset-0 flex items-center justify-center bg-[#e8e9e7]"><BedDouble className="h-10 w-10 text-[#acb1b5]"/></div>}
    {rank&&<span className="rk-mask-reveal absolute left-3 top-3 flex h-9 w-9 items-center justify-center rounded-xl border border-white/50 bg-[#ecb75d] text-sm font-black text-[#16263c] shadow">#{rank}</span>}

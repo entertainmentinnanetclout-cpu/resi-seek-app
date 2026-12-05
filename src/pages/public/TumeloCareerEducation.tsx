@@ -101,9 +101,7 @@ const TumeloCareerEducation = () => {
       <SiteHeader />
 
       <main className="flex-1">
-        <section className="relative overflow-hidden border-b border-primary/10 bg-gradient-to-b from-primary/[0.055] via-background to-background py-10 md:py-14">
-          <div className="pointer-events-none absolute -left-28 top-24 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
-          <div className="pointer-events-none absolute -right-24 top-8 h-80 w-80 rounded-full bg-amber-400/10 blur-3xl" />
+        <section className="relative overflow-hidden border-b border-primary/10 rk-editorial bg-background py-10 md:py-14">
           <div className="container relative mx-auto px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-6xl text-center">
               <Link to="/career-education" className="mx-auto inline-flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3.5 py-2 text-xs font-semibold text-primary sm:text-sm">

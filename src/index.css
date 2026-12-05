@@ -439,3 +439,25 @@ All colors MUST be HSL.
     scroll-behavior: auto !important;
   }
 }
+
+/* Editorial and interaction refinements: restrained navy/gold, readable hierarchy. */
+@layer base {
+  h1, h2, h3 { text-wrap: balance; }
+  body { font-variant-numeric: tabular-nums; }
+  h1,h2,h3,h4,h5,h6 { font-variant-numeric: normal; }
+  :focus-visible { scroll-margin-block: 5rem; }
+}
+@media (pointer: coarse) {
+  .rk-pressable { min-height: 44px; }
+  .rk-pressable[aria-label] { min-width: 44px; }
+}
+.rk-editorial { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.rk-editorial h1,.rk-editorial h2,.rk-editorial h3 { font-family: "Poppins", system-ui, sans-serif; }
+.rk-editorial p { text-wrap: pretty; }
+.rk-nav-panel { transition: opacity .14s ease, visibility 0s linear .18s; }
+.rk-nav-hover:hover .rk-nav-panel,.rk-nav-hover:focus-within .rk-nav-panel { transition-delay: 0s; }
+/* Keep the diagonal pointer corridor within the dropdown's actual bounds. */
+.rk-nav-panel::before { content:""; position:absolute; inset:0 0 auto 0; height:10px; clip-path:polygon(0 0, 45% 0, 100% 100%, 0 100%); }
+@supports (corner-shape: squircle) {
+ .rk-editorial .rounded-xl,.rk-editorial .rounded-2xl { corner-shape:squircle; }
+}
