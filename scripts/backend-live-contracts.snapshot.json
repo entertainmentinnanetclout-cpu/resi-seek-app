@@ -232,8 +232,17 @@
     "handover_remediation_queue_v",
     "hero_slides",
     "innovation_collaborations",
+    "innovation_demo_events",
+    "innovation_demo_pitches",
+    "innovation_demo_rsvps",
+    "innovation_demo_showcase",
     "innovation_ideas",
+    "innovation_learning",
+    "innovation_learning_progress",
     "innovation_members",
+    "innovation_mentor_profiles",
+    "innovation_mentorships",
+    "innovation_ventures",
     "institution_campuses",
     "institution_source_documents",
     "institutions",
@@ -6379,5 +6388,20 @@
     ],
     "edge": "reskonnect-seminar-email v2",
     "evidence": "Live RLS enabled and anonymous SELECT denied on all five tables. Rolled-back two-user QA confirmed own reads, consented directory reads, private profile and idea isolation, denied self-approval, and private Teams settings. Security advisor returned no references to new tables."
+  },
+  "verified_schema_additions_2026_12_05_programme": {
+    "relations": [
+      "innovation_learning",
+      "innovation_learning_progress",
+      "innovation_ventures",
+      "innovation_mentor_profiles",
+      "innovation_mentorships",
+      "innovation_demo_events",
+      "innovation_demo_pitches",
+      "innovation_demo_rsvps",
+      "innovation_demo_showcase"
+    ],
+    "migration": "20261205175923",
+    "evidence": "Additive migration applied successfully; live policy tests pending."
   }
 }
