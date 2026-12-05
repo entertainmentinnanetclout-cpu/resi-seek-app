@@ -27,6 +27,7 @@ import InteractiveNeedSection from "@/components/onboarding/InteractiveNeedSecti
 import { BRAND } from "@/constants/brand";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
+import PartnerShowcase from "@/components/landing/PartnerShowcase";
 const footerLogo = BRAND.logos.full;
 const iconLogo = BRAND.logos.icon;
 import inclusivePathwaysHero from "@/assets/hero-inclusive-pathways.jpg";
@@ -210,6 +211,8 @@ const Landing = () => {
         <VisualPageBlock page="landing" sectionKey="top3" slot={byKey["top3"]} preview={isPreview}>
         <MonthlyTopThree signals={livingSignals} surface="landing" headline={byKey.top3?.headline} subtitle={byKey.top3?.subtitle}/>
         </VisualPageBlock>
+
+        <PartnerShowcase showMovingPartners marqueeOnly />
 
         <VisualPageBlock page="landing" sectionKey="vision" slot={byKey["vision"]} preview={isPreview}>
         <section className="border-b bg-background py-9 md:py-14">

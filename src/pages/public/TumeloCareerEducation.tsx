@@ -127,7 +127,7 @@ const TumeloCareerEducation = () => {
                       <source src={degreeVideoSrc} type="video/mp4" onError={() => setDegreeVideoError(true)} />
                       Your browser does not support embedded video.
                     </video>
-                    {degreeVideoError && <p role="status" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">The video could not load. Try refreshing the page or use the YouTube link below.</p>}
+                    {degreeVideoError && <p role="status" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">The video could not load. Try refreshing the page or visit Tumelo on YouTube below.</p>}
                     <Button variant="outline" asChild className="h-auto max-w-full gap-2 whitespace-normal py-2"><a href={degreeYoutubeSearch} target="_blank" rel="noopener noreferrer">{guide.youtubeUrl ? "Visit Tumelo on YouTube" : "Find Tumelo Sithole on YouTube"} <ExternalLink className="h-4 w-4 shrink-0" /></a></Button>
                     <p className="text-xs leading-5 text-muted-foreground">Video credit: Tumelo Sithole. {guide.youtubeUrl ? "Open the original video or channel." : "The YouTube button opens a search for the original video."}</p>
                   </div>
