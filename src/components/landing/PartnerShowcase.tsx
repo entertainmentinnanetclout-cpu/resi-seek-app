@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, ExternalLink, Handshake, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase, EXTERNAL_SUPABASE_URL, EXTERNAL_SUPABASE_ANON_KEY } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
@@ -38,29 +38,48 @@ const relationshipLabel = (item: ShowcaseItem) => {
 const PartnerMark = ({ name, logo, href, duplicate = false }: { name: string; logo?: string; href?: string | null; duplicate?: boolean }) => {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [logo]);
-  const body = <div className="flex h-24 w-44 shrink-0 flex-col items-center justify-center gap-2 rounded-xl border bg-white px-4 py-3 text-slate-900 sm:w-52">
-    {logo && !failed ? <img src={logo} alt="" className="h-12 w-full object-contain" decoding="async" onError={() => setFailed(true)} /> : null}
-    <span className="text-center text-xs font-semibold">{name}</span>
+  const body = <div className="rk-partner-mark">
+    {logo && !failed ? <img src={logo} alt="" className="rk-partner-logo" decoding="async" onError={() => setFailed(true)} /> : <span className="rk-partner-name-only">{name}</span>}
+    {logo && !failed && <span className="rk-partner-label">{name}</span>}
   </div>;
   const target = safePublicLink(href || "");
   if (!target) return body;
-  const cls = "shrink-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
-  return target.startsWith("/") ? <Link to={target} className={cls} tabIndex={duplicate ? -1 : undefined}>{body}</Link> : <a href={target} target="_blank" rel="noopener noreferrer" className={cls} tabIndex={duplicate ? -1 : undefined}>{body}</a>;
+  const cls = "rk-partner-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
+  return target.startsWith("/") ? <Link to={target} className={cls} aria-label={`Visit ${name}`} tabIndex={duplicate ? -1 : undefined}>{body}</Link> : <a href={target} target="_blank" rel="noopener noreferrer" className={cls} aria-label={`Visit ${name}`} tabIndex={duplicate ? -1 : undefined}>{body}</a>;
 };
 
 const MovingPartners = ({ items }: { items: ShowcaseItem[] }) => {
   const [paused, setPaused] = useState(false);
+  const [geometry,setGeometry] = useState({overflow:false,width:0});
+  const viewportRef=useRef<HTMLDivElement>(null);
+  const groupRef=useRef<HTMLDivElement>(null);
   const marks = items.filter(item => item.show_in_marquee).sort((a,b) => a.sort_order-b.sort_order).map(item => ({ id: item.id, name: item.name, logo: item.logo_url, href: item.website_url }));
+  const count=marks.length;
+  useEffect(()=>{
+    const viewport=viewportRef.current, group=groupRef.current;
+    if(!viewport||!group)return;
+    const measure=()=>{
+      const width=Math.ceil(group.getBoundingClientRect().width);
+      const overflow=width>viewport.clientWidth+1;
+      setGeometry(prev=>prev.width===width&&prev.overflow===overflow?prev:{width,overflow});
+    };
+    measure();
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):undefined;
+    observer?.observe(viewport);observer?.observe(group);
+    window.addEventListener("resize",measure);
+    return()=>{observer?.disconnect();window.removeEventListener("resize",measure);};
+  },[count]);
   if (!marks.length) return null;
-  return <section aria-label="Featured partners" className="rounded-2xl border bg-card p-4 sm:p-5">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h3 className="text-sm font-bold uppercase tracking-wider text-primary">Our featured partners</h3>
-      <button type="button" aria-pressed={paused} onClick={() => setPaused((value) => !value)} className="rk-partner-pause rounded-md border px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{paused ? "Resume animation" : "Pause animation"}</button>
+  const moving=geometry.overflow&&!paused;
+  return <section aria-label="Featured partners" className="rk-partner-band">
+    <div className="rk-partner-heading">
+      <h3 className="text-sm font-bold uppercase tracking-wider">Our featured partners</h3>
+      {geometry.overflow&&<button type="button" aria-pressed={paused} onClick={() => setPaused((value) => !value)} className="rk-partner-pause rounded-md px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{paused ? "Resume animation" : "Pause animation"}</button>}
     </div>
-    <div className="rk-partner-viewport" data-paused={paused}>
-      <div className="rk-partner-track">
-        <div className="rk-partner-set">{marks.map((mark) => <PartnerMark key={mark.id} {...mark} />)}</div>
-        <div className="rk-partner-set rk-partner-copy" aria-hidden="true">{marks.map((mark) => <PartnerMark key={mark.id} {...mark} duplicate />)}</div>
+    <div ref={viewportRef} className="rk-partner-viewport" data-overflow={geometry.overflow} data-moving={moving}>
+      <div className="rk-partner-track" style={{animationDuration:Math.max(15,geometry.width/45)+"s"}}>
+        <div ref={groupRef} className="rk-partner-set">{marks.map((mark) => <PartnerMark key={mark.id} {...mark} />)}</div>
+        {geometry.overflow&&<div className="rk-partner-set rk-partner-copy" aria-hidden="true">{marks.map((mark) => <PartnerMark key={mark.id} {...mark} duplicate />)}</div>}
       </div>
     </div>
   </section>;
@@ -111,8 +130,8 @@ const PartnerShowcase = ({ showMovingPartners = false, marqueeOnly = false }: { 
 
   if(marqueeOnly){
     if(loadState==="ready"&&!items.some(item=>item.show_in_marquee))return null;
-    return <div id="landing-partners" className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8">
-      {items.some(item=>item.show_in_marquee)?<MovingPartners items={items}/>:<section aria-label="Featured partners" className="rounded-xl border bg-card p-5"><h2 className="text-sm font-bold">Our featured partners</h2>{loadState==="error"?<div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><p>Partner logos could not load.</p><button type="button" className="font-semibold text-primary underline" onClick={()=>{setLoadState("loading");setRetry(n=>n+1)}}>Retry</button></div>:<div role="status" className="mt-3 flex gap-3 overflow-hidden">{[0,1,2].map(i=><div key={i} className="h-24 w-44 shrink-0 animate-pulse rounded-lg bg-muted"/>)}<span className="sr-only">Loading featured partners</span></div>}</section>}
+    return <div id="landing-partners" className="w-full min-w-0">
+      {items.some(item=>item.show_in_marquee)?<MovingPartners items={items}/>:<section aria-label="Featured partners" className="rk-partner-band"><h2 className="text-center text-sm font-bold uppercase tracking-wider">Our featured partners</h2>{loadState==="error"?<div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-sm text-slate-600"><p>Partner logos could not load.</p><button type="button" className="font-semibold text-primary underline" onClick={()=>{setLoadState("loading");setRetry(n=>n+1)}}>Retry</button></div>:<div role="status" className="mt-3 flex justify-center gap-8 overflow-hidden">{[0,1,2].map(i=><div key={i} className="h-28 w-48 shrink-0 animate-pulse rounded-lg bg-slate-100 sm:h-36 sm:w-64"/>)}<span className="sr-only">Loading featured partners</span></div>}</section>}
     </div>;
   }
   if (!items.length) return null;
