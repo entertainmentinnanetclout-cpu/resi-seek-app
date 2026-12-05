@@ -3013,7 +3013,7 @@
     },
     {
       "slug": "reskonnect-seminar-email",
-      "version": 1,
+      "version": 2,
       "verify_jwt": true,
       "status": "ACTIVE"
     },
@@ -6370,9 +6370,14 @@
       "seminar_launch_settings",
       "innovation_members",
       "innovation_ideas",
-      "innovation_collaborations"
+      "innovation_collaborations",
+      "seminar_feedback"
     ],
-    "migration": "20261205174506",
-    "evidence": "Live additive migration succeeded; separate RLS verification required."
+    "migrations": [
+      "20261205174506",
+      "20261205175011"
+    ],
+    "edge": "reskonnect-seminar-email v2",
+    "evidence": "Live RLS enabled and anonymous SELECT denied on all five tables. Rolled-back two-user QA confirmed own reads, consented directory reads, private profile and idea isolation, denied self-approval, and private Teams settings. Security advisor returned no references to new tables."
   }
 }

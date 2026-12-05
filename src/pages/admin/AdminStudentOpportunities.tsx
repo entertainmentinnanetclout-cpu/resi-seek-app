@@ -1,3 +1,4 @@
+import {useSearchParams} from "react-router-dom";
 import AdminLayout from "@/components/admin/AdminLayout";
 import SEO from "@/components/SEO";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -17,6 +18,7 @@ import SeminarInbox from "@/components/admin/SeminarInbox";
 import AdminServiceRequestQueue from "@/components/admin/AdminServiceRequestQueue";
 
 export default function AdminStudentOpportunities(){
+  const [params,setParams]=useSearchParams();const tabs=["applications","tvet","wil","bursaries","seminar","innovation","registry","automation","enquiries"];const requested=params.get("tab")||"applications";const active=tabs.includes(requested)?requested:"applications";
   return <AdminLayout>
     <SEO noIndex title="Student Services & Opportunities | ResKonnect Admin" description="Applications, WIL, bursaries, funding and student service enquiries."/>
     <div className="space-y-6">
@@ -25,7 +27,7 @@ export default function AdminStudentOpportunities(){
         <h1 className="mt-3 text-3xl font-black tracking-tight">Student Services & Opportunities</h1>
         <p className="mt-1 max-w-4xl text-sm text-muted-foreground">One office for non-accommodation student journeys: institution applications, WIL placement operations, bursary/funding information and service enquiries requiring staff action.</p>
       </header>
-      <Tabs defaultValue="applications">
+      <Tabs value={active} onValueChange={value=>setParams(prev=>{const next=new URLSearchParams(prev);next.set("tab",value);return next;})}>
         <TabsList className="flex h-auto flex-wrap gap-1">
           <TabsTrigger value="applications" className="gap-2"><GraduationCap className="h-4 w-4"/>Application Services</TabsTrigger>
           <TabsTrigger value="tvet" className="gap-2"><School className="h-4 w-4"/>TVET Operations</TabsTrigger>
