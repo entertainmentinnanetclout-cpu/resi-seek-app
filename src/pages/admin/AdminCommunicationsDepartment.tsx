@@ -11,6 +11,7 @@ import AdminOSWhatsAppConcierge from "@/components/admin/AdminOSWhatsAppConcierg
 import AdminOSServiceIntelligence from "@/components/admin/AdminOSServiceIntelligence";
 import AdminWhatsAppConversionPipeline from "@/components/admin/AdminWhatsAppConversionPipeline";
 import { AdminWhatsAppTemplatesContent } from "./AdminWhatsAppTemplates";
+import SeminarInbox from "@/components/admin/SeminarInbox";
 import CommunicationEmailWorkspace from "@/components/communications/CommunicationEmailWorkspace";
 
 const tabs=["desk","email","conversion","contacts","concierge","service","templates"];
@@ -42,7 +43,7 @@ export default function AdminCommunicationsDepartment(){
           <TabsTrigger value="templates" className="gap-2"><MessagesSquare className="h-4 w-4"/>Templates</TabsTrigger>
         </TabsList>
         <TabsContent value="desk"><div className="adminos-whatsapp-mobile-fit min-w-0 max-w-full overflow-x-hidden"><AdminOSWhatsAppDeskNext/></div></TabsContent>
-        <TabsContent value="email"><CommunicationEmailWorkspace mode="admin"/></TabsContent>
+        <TabsContent value="email"><Tabs defaultValue={params.has("seminar")?"seminar":"standard"} key={params.has("seminar")?"seminar":"standard"}><TabsList><TabsTrigger value="standard">Existing email dock</TabsTrigger><TabsTrigger value="seminar">Seminar responses</TabsTrigger></TabsList><TabsContent value="standard"><CommunicationEmailWorkspace mode="admin"/></TabsContent><TabsContent value="seminar"><SeminarInbox emailMode initialId={params.get("seminar")||""}/></TabsContent></Tabs></TabsContent>
         <TabsContent value="conversion"><AdminWhatsAppConversionPipeline/></TabsContent>
         <TabsContent value="contacts"><AdminOSContactsDirectory/></TabsContent>
         <TabsContent value="concierge"><AdminOSWhatsAppConcierge/></TabsContent>

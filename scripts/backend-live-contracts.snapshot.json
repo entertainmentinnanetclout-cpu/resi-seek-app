@@ -414,6 +414,8 @@
     "seller_earnings",
     "seller_kyc_log",
     "seller_payouts",
+    "seminar_email_attempts",
+    "seminar_registrations",
     "seo_audit_log",
     "seo_campus_market_map",
     "seo_crawler_registry",
@@ -2891,6 +2893,24 @@
       "status": "ACTIVE"
     },
     {
+      "slug": "khanyisa-geoapify-travel",
+      "version": 4,
+      "status": "ACTIVE",
+      "verify_jwt": false
+    },
+    {
+      "slug": "khanyisa-google-travel",
+      "version": 5,
+      "status": "ACTIVE",
+      "verify_jwt": false
+    },
+    {
+      "slug": "khanyisa-travel-worker",
+      "version": 1,
+      "verify_jwt": false,
+      "status": "ACTIVE"
+    },
+    {
       "slug": "luna-agent",
       "version": 6,
       "verify_jwt": true,
@@ -2987,6 +3007,12 @@
       "status": "ACTIVE"
     },
     {
+      "slug": "reskonnect-seminar-email",
+      "version": 1,
+      "verify_jwt": true,
+      "status": "ACTIVE"
+    },
+    {
       "slug": "resmap-geocode-worker",
       "version": 4,
       "verify_jwt": false,
@@ -3063,24 +3089,6 @@
       "version": 12,
       "verify_jwt": false,
       "status": "ACTIVE"
-    },
-    {
-      "slug": "khanyisa-travel-worker",
-      "version": 1,
-      "verify_jwt": false,
-      "status": "ACTIVE"
-    },
-    {
-      "slug": "khanyisa-google-travel",
-      "version": 5,
-      "status": "ACTIVE",
-      "verify_jwt": false
-    },
-    {
-      "slug": "khanyisa-geoapify-travel",
-      "version": 4,
-      "status": "ACTIVE",
-      "verify_jwt": false
     }
   ],
   "server_routines": [
@@ -6341,5 +6349,15 @@
   ],
   "verified_schema_additions_2026_12_01": {
     "note": "Verified live RPC argument names and role privileges; new route evidence and work queues are private. Edge worker deployed and authenticated audit succeeded. Existing snapshot retained."
+  },
+  "verified_schema_additions_2026_12_05": {
+    "relations": [
+      "seminar_registrations",
+      "seminar_email_attempts"
+    ],
+    "edge_functions": [
+      "reskonnect-seminar-email"
+    ],
+    "evidence": "Live relation, RLS and anonymous privilege checks; active deployed function v1 with JWT verification; synthetic anonymous insert succeeded in a rolled-back transaction."
   }
 }

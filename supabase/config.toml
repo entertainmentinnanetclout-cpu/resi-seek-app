@@ -183,3 +183,6 @@ verify_jwt = false
 
 [functions.khanyisa-geoapify-travel]
 verify_jwt = false
+
+[functions.reskonnect-seminar-email]
+verify_jwt = true

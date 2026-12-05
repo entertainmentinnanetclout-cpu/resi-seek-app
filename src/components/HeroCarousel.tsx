@@ -12,6 +12,7 @@ interface Slide {
   image: string;
   title: string;
   description: string;
+  seminarPoster?: boolean;
   cta?: { text: string; action: () => void };
 }
 
@@ -72,12 +73,14 @@ const HeroCarousel = ({ slides: propSlides, autoPlay = true, interval = 5000, cl
         const link = String(slide.cta_link || "").toLowerCase();
         const description = String(slide.description || "").toLowerCase();
         const marketplaceSignals = ["marketplace", "my store", "shop now", "student shop", "products"];
+        if(link==="/opportunities#youth-seminar" && (Date.now()>=Date.parse("2026-12-10T18:15:00+02:00") || !slide.image_url)) return false;
         return !marketplaceSignals.some((signal) => title.includes(signal) || description.includes(signal) || link.includes(signal));
       });
       const formattedSlides: Slide[] = filteredData.map(slide => ({
         image: resolveSlideImage(slide.title, slide.description, slide.image_url),
         title: slide.title,
         description: slide.description || "",
+        seminarPoster: slide.cta_link==="/opportunities#youth-seminar" && Boolean(slide.image_url),
         cta: slide.cta_text && slide.cta_link ? { text: slide.cta_text, action: () => slide.cta_link?.startsWith('http') ? window.open(slide.cta_link, '_blank') : navigate(slide.cta_link || '/') } : undefined
       }));
       if (formattedSlides.length > 0) setSlides(formattedSlides); else if (propSlides) setSlides(propSlides);
@@ -110,6 +113,7 @@ const HeroCarousel = ({ slides: propSlides, autoPlay = true, interval = 5000, cl
     <div ref={heroRef} onPointerMove={moveHero} onPointerLeave={resetHero} className={cn("rk-gold-hero group relative h-[520px] w-full overflow-hidden rounded-2xl bg-muted md:h-[640px] lg:h-[720px]", className)}>
       {slides.map((slide, index) => (
         <div key={index} className={cn("absolute inset-0 transition-all duration-700 ease-in-out", index === currentSlide ? "pointer-events-auto scale-100 opacity-100" : "pointer-events-none scale-105 opacity-0")}>
+          {slide.seminarPoster ? <div className="flex h-full flex-col items-center justify-center bg-[#071326] px-2 pb-16 pt-2"><img src={slide.image} alt="1st Year End Youth Entrepreneurship and Innovation Seminar. Thursday 10 December 2026, 18:15 to 19:45 SAST, Microsoft Teams." className="min-h-0 max-h-[calc(100%-50px)] w-full flex-1 object-contain"/>{slide.cta&&<Button className="mt-2 shrink-0" variant="hero" size="lg" onClick={slide.cta.action}>{slide.cta.text}</Button>}</div> : <>
           <div className="rk-hero-depth-background absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${slide.image})` }}>
             <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/25" />
@@ -125,6 +129,7 @@ const HeroCarousel = ({ slides: propSlides, autoPlay = true, interval = 5000, cl
               </div>
             </div>
           </div>
+          </>}
         </div>
       ))}
 
