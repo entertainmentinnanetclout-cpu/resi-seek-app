@@ -22,3 +22,18 @@ test("ARLC stays below external results and category rails, collapsed by default
 test("Tumelo default YouTube destination is the supplied channel",()=>{
  assert.match(read("src/features/tumelo/featuredGuide.ts"),/youtubeUrl: "https:\/\/www.youtube.com\/@tumelosithole10"/);
 });
+
+test("partner ribbon spans the landing width, centres short sets and animates overflow",()=>{
+ const landing=read("src/pages/Landing.tsx");
+ const component=read("src/components/landing/PartnerShowcase.tsx");
+ const styles=read("src/components/landing/partner-marquee.css");
+ const slot=landing.indexOf("<PartnerShowcase showMovingPartners marqueeOnly />");
+ assert.ok(slot>landing.indexOf('sectionKey="top3"') && slot<landing.indexOf('sectionKey="vision"'));
+ assert.match(component,/id="landing-partners" className="w-full min-w-0"/);
+ assert.match(component,/width>viewport.clientWidth\+1/);
+ assert.match(component,/ResizeObserver/);
+ assert.match(component,/overflows && <div className="rk-partner-set rk-partner-copy"/);
+ assert.match(styles,/margin-inline: auto/);
+ assert.match(styles,/data-overflows="true"\]\[data-paused="false"/);
+ assert.match(styles,/object-fit: contain/);
+});
