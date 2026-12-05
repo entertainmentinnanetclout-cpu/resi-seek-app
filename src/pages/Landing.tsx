@@ -1,3 +1,4 @@
+import PartnerShowcase from "@/components/landing/PartnerShowcase";
 import StudentCareLinks from "@/components/landing/StudentCareLinks";
 import SEO from "@/components/SEO";
 import SeoInternalLinks from "@/components/seo/SeoInternalLinks";
@@ -202,6 +203,8 @@ const Landing = () => {
         </div>
         {/* Highest-visibility accommodation placement immediately after the homepage hero. */}
         </VisualPageBlock>
+
+        <PartnerShowcase marqueeOnly />
 
         <VisualPageBlock page="landing" sectionKey="spotlight" slot={byKey["spotlight"]} preview={isPreview}>
         <PremiumResidenceShowcase residences={spotlightResidences} loading={spotlightLoading} surface="landing" headline={byKey.spotlight?.headline} subtitle={byKey.spotlight?.subtitle}/>
