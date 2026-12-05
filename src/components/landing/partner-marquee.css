@@ -67,9 +67,9 @@
 }
 @keyframes rk-partner-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 .rk-partner-viewport:hover .rk-partner-track { animation-play-state: paused; }
-.rk-partner-viewport[data-paused="true"], .rk-partner-viewport:focus-within { overflow-x: auto; }
-.rk-partner-viewport[data-paused="true"] .rk-partner-track, .rk-partner-viewport:focus-within .rk-partner-track { animation: none !important; transform: none; }
-.rk-partner-viewport[data-paused="true"] .rk-partner-copy, .rk-partner-viewport:focus-within .rk-partner-copy { display: none; }
+.rk-partner-viewport[data-paused="true"], .rk-partner-viewport:has(.rk-partner-link:focus-visible) { overflow-x: auto; }
+.rk-partner-viewport[data-paused="true"] .rk-partner-track, .rk-partner-viewport:has(.rk-partner-link:focus-visible) .rk-partner-track { animation: none !important; transform: none; }
+.rk-partner-viewport[data-paused="true"] .rk-partner-copy, .rk-partner-viewport:has(.rk-partner-link:focus-visible) .rk-partner-copy { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .rk-partner-viewport { overflow-x: auto; }
   .rk-partner-track { animation: none !important; transform: none; }
