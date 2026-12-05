@@ -13,12 +13,13 @@ import AdminStudentOpportunityAutomation from "@/components/admin/AdminStudentOp
 import AdminDepartmentTaskQueue from "@/components/admin/AdminDepartmentTaskQueue";
 import AdminOpportunityRegistry from "@/components/admin/AdminOpportunityRegistry";
 import SeminarLaunchControls from "@/components/admin/SeminarLaunchControls";
+import InnovationProgrammeAdmin from "@/components/admin/InnovationProgrammeAdmin";
 import InnovationModeration from "@/components/admin/InnovationModeration";
 import SeminarInbox from "@/components/admin/SeminarInbox";
 import AdminServiceRequestQueue from "@/components/admin/AdminServiceRequestQueue";
 
 export default function AdminStudentOpportunities(){
-  const [params,setParams]=useSearchParams();const tabs=["applications","tvet","wil","bursaries","seminar","innovation","registry","automation","enquiries"];const requested=params.get("tab")||"applications";const active=tabs.includes(requested)?requested:"applications";
+  const [params,setParams]=useSearchParams();const tabs=["applications","tvet","wil","bursaries","seminar","innovation","innovation-programme","registry","automation","enquiries"];const requested=params.get("tab")||"applications";const active=tabs.includes(requested)?requested:"applications";
   return <AdminLayout>
     <SEO noIndex title="Student Services & Opportunities | ResKonnect Admin" description="Applications, WIL, bursaries, funding and student service enquiries."/>
     <div className="space-y-6">
@@ -35,6 +36,7 @@ export default function AdminStudentOpportunities(){
           <TabsTrigger value="bursaries" className="gap-2"><HandCoins className="h-4 w-4"/>Bursaries & Funding</TabsTrigger>
           <TabsTrigger value="seminar" className="gap-2"><Inbox className="h-4 w-4"/>Youth Seminar</TabsTrigger>
           <TabsTrigger value="innovation">Innovation Network</TabsTrigger>
+          <TabsTrigger value="innovation-programme">Build & Launch Programme</TabsTrigger>
           <TabsTrigger value="registry" className="gap-2"><LibraryBig className="h-4 w-4"/>Opportunity Registry</TabsTrigger>
           <TabsTrigger value="automation" className="gap-2"><Sparkles className="h-4 w-4"/>RG9 Automation</TabsTrigger>
           <TabsTrigger value="enquiries" className="gap-2"><Inbox className="h-4 w-4"/>Service Enquiries</TabsTrigger>
@@ -45,6 +47,7 @@ export default function AdminStudentOpportunities(){
         <TabsContent value="bursaries"><AdminBursariesContent/></TabsContent>
         <TabsContent value="seminar" className="space-y-4"><SeminarLaunchControls/><SeminarInbox /></TabsContent>
         <TabsContent value="innovation"><InnovationModeration/></TabsContent>
+        <TabsContent value="innovation-programme"><InnovationProgrammeAdmin/></TabsContent>
         <TabsContent value="registry"><AdminOpportunityRegistry/></TabsContent>
         <TabsContent value="automation" className="space-y-4"><AdminStudentOpportunityAutomation/><AdminDepartmentTaskQueue departmentKey="student_opportunities" title="Student Services automation queue"/></TabsContent>
         <TabsContent value="enquiries" className="space-y-4">
