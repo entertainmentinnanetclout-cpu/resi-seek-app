@@ -11,6 +11,8 @@ import { AdminTvetHubContent } from "./AdminTvetHub";
 import AdminStudentOpportunityAutomation from "@/components/admin/AdminStudentOpportunityAutomation";
 import AdminDepartmentTaskQueue from "@/components/admin/AdminDepartmentTaskQueue";
 import AdminOpportunityRegistry from "@/components/admin/AdminOpportunityRegistry";
+import SeminarLaunchControls from "@/components/admin/SeminarLaunchControls";
+import InnovationModeration from "@/components/admin/InnovationModeration";
 import SeminarInbox from "@/components/admin/SeminarInbox";
 import AdminServiceRequestQueue from "@/components/admin/AdminServiceRequestQueue";
 
@@ -30,6 +32,7 @@ export default function AdminStudentOpportunities(){
           <TabsTrigger value="wil" className="gap-2"><BriefcaseBusiness className="h-4 w-4"/>WIL & Placement</TabsTrigger>
           <TabsTrigger value="bursaries" className="gap-2"><HandCoins className="h-4 w-4"/>Bursaries & Funding</TabsTrigger>
           <TabsTrigger value="seminar" className="gap-2"><Inbox className="h-4 w-4"/>Youth Seminar</TabsTrigger>
+          <TabsTrigger value="innovation">Innovation Network</TabsTrigger>
           <TabsTrigger value="registry" className="gap-2"><LibraryBig className="h-4 w-4"/>Opportunity Registry</TabsTrigger>
           <TabsTrigger value="automation" className="gap-2"><Sparkles className="h-4 w-4"/>RG9 Automation</TabsTrigger>
           <TabsTrigger value="enquiries" className="gap-2"><Inbox className="h-4 w-4"/>Service Enquiries</TabsTrigger>
@@ -38,7 +41,8 @@ export default function AdminStudentOpportunities(){
         <TabsContent value="tvet"><AdminTvetHubContent/></TabsContent>
         <TabsContent value="wil"><AdminWILContent/></TabsContent>
         <TabsContent value="bursaries"><AdminBursariesContent/></TabsContent>
-        <TabsContent value="seminar"><SeminarInbox /></TabsContent>
+        <TabsContent value="seminar" className="space-y-4"><SeminarLaunchControls/><SeminarInbox /></TabsContent>
+        <TabsContent value="innovation"><InnovationModeration/></TabsContent>
         <TabsContent value="registry"><AdminOpportunityRegistry/></TabsContent>
         <TabsContent value="automation" className="space-y-4"><AdminStudentOpportunityAutomation/><AdminDepartmentTaskQueue departmentKey="student_opportunities" title="Student Services automation queue"/></TabsContent>
         <TabsContent value="enquiries" className="space-y-4">

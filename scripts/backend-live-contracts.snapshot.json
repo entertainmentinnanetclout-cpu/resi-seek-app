@@ -231,6 +231,9 @@
     "handover_integrity_runs",
     "handover_remediation_queue_v",
     "hero_slides",
+    "innovation_collaborations",
+    "innovation_ideas",
+    "innovation_members",
     "institution_campuses",
     "institution_source_documents",
     "institutions",
@@ -415,6 +418,7 @@
     "seller_kyc_log",
     "seller_payouts",
     "seminar_email_attempts",
+    "seminar_launch_settings",
     "seminar_registrations",
     "seo_audit_log",
     "seo_campus_market_map",
@@ -6359,5 +6363,15 @@
       "reskonnect-seminar-email"
     ],
     "evidence": "Live relation, RLS and anonymous privilege checks; active deployed function v1 with JWT verification; synthetic anonymous insert succeeded in a rolled-back transaction."
+  },
+  "verified_schema_additions_2026_12_05_network": {
+    "relations": [
+      "seminar_launch_settings",
+      "innovation_members",
+      "innovation_ideas",
+      "innovation_collaborations"
+    ],
+    "migration": "20261205174506",
+    "evidence": "Live additive migration succeeded; separate RLS verification required."
   }
 }
