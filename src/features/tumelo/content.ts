@@ -14,6 +14,7 @@ export type TumeloCareerContent = {
   tags: string[];
   cta_label: string;
   cta_url: string;
+  featured_guide?: unknown;
 };
 
 export const fallbackTumeloCareerContent: TumeloCareerContent = {
@@ -65,7 +66,7 @@ export async function loadTumeloCareerContent(): Promise<TumeloCareerContent> {
     const { data, error } = await (supabase as any)
       .from("partner_content")
       .select(
-        "slug,partner_name,section_title,subtitle,social_platform,social_handle,social_url,preview_text,summary,bullet_points,tags,cta_label,cta_url"
+        "slug,partner_name,section_title,subtitle,social_platform,social_handle,social_url,preview_text,summary,bullet_points,tags,cta_label,cta_url,featured_guide"
       )
       .eq("slug", "tumelo-career-education")
       .eq("is_published", true)

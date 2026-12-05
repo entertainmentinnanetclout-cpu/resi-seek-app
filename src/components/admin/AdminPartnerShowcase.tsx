@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import ImageInput from "@/components/ImageInput";
 import { supabase } from "@/integrations/supabase/client";
+import { safePublicLink } from "@/features/tumelo/featuredGuide";
 
 const client = supabase as any;
 
@@ -33,6 +34,7 @@ type ShowcaseRow = {
   website_url: string | null;
   compliance_note: string | null;
   is_featured: boolean;
+  show_in_marquee: boolean;
   is_published: boolean;
   sort_order: number;
 };
@@ -48,6 +50,7 @@ const emptyForm = {
   compliance_note: "",
   sort_order: 0,
   is_featured: true,
+  show_in_marquee: true,
   is_published: true,
 };
 
@@ -100,6 +103,7 @@ const AdminPartnerShowcase = () => {
       compliance_note: item.compliance_note || "",
       sort_order: item.sort_order || 0,
       is_featured: item.is_featured,
+      show_in_marquee: item.show_in_marquee,
       is_published: item.is_published,
     });
   };
@@ -107,7 +111,8 @@ const AdminPartnerShowcase = () => {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!form.name.trim()) return toast.error("Add the organization or partner name.");
-    if (!form.logo_url.trim()) return toast.error("Upload or add an approved logo first.");
+    if (!form.logo_url.trim() && !editingId) return toast.error("Upload or add an approved logo first.");
+    if (form.website_url.trim() && !safePublicLink(form.website_url)) return toast.error("Use a valid HTTPS link or an internal /page path.");
     const slug = toSlug(form.slug || form.name);
     if (!slug) return toast.error("A valid slug is required.");
 
@@ -123,6 +128,7 @@ const AdminPartnerShowcase = () => {
       compliance_note: form.compliance_note.trim() || null,
       sort_order: Number(form.sort_order) || 0,
       is_featured: form.is_featured,
+      show_in_marquee: form.show_in_marquee,
       is_published: form.is_published,
       updated_at: new Date().toISOString(),
     };
@@ -173,7 +179,7 @@ const AdminPartnerShowcase = () => {
       <CardHeader className="flex flex-row items-center justify-between gap-3">
         <div>
           <CardTitle className="flex items-center gap-2"><Handshake className="h-5 w-5" /> Partner & ecosystem logo showcase</CardTitle>
-          <p className="mt-1 text-sm text-muted-foreground">Manage the logo strip displayed directly below the Tumelo strategic collaboration preview.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Upload logos, set click destinations, change sort order, and choose which published partners appear in the moving landing-page strip.</p>
         </div>
         <Button variant="outline" size="sm" onClick={load} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" /> Refresh</Button>
       </CardHeader>
@@ -192,13 +198,14 @@ const AdminPartnerShowcase = () => {
           <div className="space-y-1.5"><Label>Relationship label</Label><select value={form.relationship_type} onChange={(e) => setForm({ ...form, relationship_type: e.target.value })} className="h-10 w-full rounded-md border bg-background px-3 text-sm">{RELATIONSHIP_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
           <div className="space-y-1.5"><Label>Custom short label</Label><Input value={form.short_label} onChange={(e) => setForm({ ...form, short_label: e.target.value })} placeholder="Optional public label" /></div>
           <div className="space-y-1.5 md:col-span-2"><ImageInput label="Approved logo" value={form.logo_url} onChange={(logo_url) => setForm({ ...form, logo_url })} bucket="admin-images" pathPrefix="partner-showcase" /></div>
-          <div className="space-y-1.5"><Label>Website</Label><Input type="url" value={form.website_url} onChange={(e) => setForm({ ...form, website_url: e.target.value })} placeholder="https://..." /></div>
+          <div className="space-y-1.5"><Label>Click destination (internal or external)</Label><Input type="text" value={form.website_url} onChange={(e) => setForm({ ...form, website_url: e.target.value })} placeholder="/career-education/tumelo or https://..." /></div>
           <div className="space-y-1.5"><Label>Sort order</Label><Input type="number" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></div>
           <div className="space-y-1.5 md:col-span-2"><Label>Public context</Label><Textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What is the documented relationship or ecosystem context?" /></div>
           <div className="space-y-1.5 md:col-span-2"><Label>Compliance / relationship note</Label><Textarea rows={2} value={form.compliance_note} onChange={(e) => setForm({ ...form, compliance_note: e.target.value })} placeholder="Optional legal or relationship qualifier" /></div>
           <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-4 text-sm">
               <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_featured} onChange={(e) => setForm({ ...form, is_featured: e.target.checked })} /> Featured</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={form.show_in_marquee} onChange={(e) => setForm({ ...form, show_in_marquee: e.target.checked })} /> Moving strip</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={form.is_published} onChange={(e) => setForm({ ...form, is_published: e.target.checked })} /> Published</label>
             </div>
             <div className="flex gap-2">
@@ -217,9 +224,9 @@ const AdminPartnerShowcase = () => {
           ) : items.map((item) => (
             <div key={item.id} className="flex flex-col gap-4 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-4">
-                <div className="flex h-14 w-24 shrink-0 items-center justify-center rounded-lg bg-white p-2 ring-1 ring-black/5"><img src={item.logo_url} alt={`${item.name} logo`} className="max-h-10 max-w-full object-contain" /></div>
+                <div className="flex h-14 w-24 shrink-0 items-center justify-center rounded-lg bg-white p-2 ring-1 ring-black/5">{item.logo_url ? <img src={item.logo_url} alt={`${item.name} logo`} className="max-h-10 max-w-full object-contain" /> : <span className="text-xs text-slate-900">Add logo</span>}</div>
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2"><p className="font-bold">{item.name}</p>{item.is_featured && <Badge><Star className="mr-1 h-3 w-3 fill-current" />Featured</Badge>}<Badge variant={item.is_published ? "default" : "secondary"}>{item.is_published ? "Published" : "Hidden"}</Badge></div>
+                  <div className="flex flex-wrap items-center gap-2"><p className="font-bold">{item.name}</p>{item.show_in_marquee && <Badge variant="outline">Moving strip</Badge>}{item.is_featured && <Badge><Star className="mr-1 h-3 w-3 fill-current" />Featured</Badge>}<Badge variant={item.is_published ? "default" : "secondary"}>{item.is_published ? "Published" : "Hidden"}</Badge></div>
                   <p className="mt-1 text-xs text-muted-foreground">{item.short_label || RELATIONSHIP_TYPES.find(([value]) => value === item.relationship_type)?.[1] || item.relationship_type}</p>
                   {item.website_url && <a href={item.website_url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary">Visit website <ExternalLink className="h-3 w-3" /></a>}
                 </div>

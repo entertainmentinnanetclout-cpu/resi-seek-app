@@ -26,6 +26,7 @@ import {
   loadTumeloCareerContent,
   type TumeloCareerContent,
 } from "@/features/tumelo/content";
+import { normalizeFeaturedGuide, youtubeSearchFallback } from "@/features/tumelo/featuredGuide";
 import { TUMELO_PORTRAIT } from "@/features/tumelo/portrait";
 import {
   getEmbeddableVideoUrl,
@@ -40,29 +41,6 @@ const exploreLinks = [
   { title: "APS checker", description: "Understand your admission point score before choosing programmes.", to: "/applications/aps-checker" },
   { title: "WIL placement support", description: "Prepare for workplace-integrated learning and opportunity pathways.", to: "/opportunities/wil-placement-support" },
   { title: "Student accommodation", description: "Continue your journey with verified accommodation options.", to: "/find" },
-];
-
-const degreeVideoTitle = "Academic or Professional Degree? How to Choose the Right Path in South Africa";
-const degreeVideoSrc = "/" + encodeURIComponent("Academic or Professional Degree How to Choose the Right Path in South Africa  Tumelo Sithole - Tumelo Sithole (1080p, h264).mp4");
-const degreeYoutubeSearch = "https://www.youtube.com/results?search_query=" + encodeURIComponent("Tumelo Sithole Academic or Professional Degree How to Choose the Right Path in South Africa");
-const degreeLessons = [
-  { title: "The qualification framework", description: "Understand the ten NQF levels, from Matric (level 4) to a doctorate (level 10)." },
-  { title: "Academic vs professional degrees", description: "Compare broad theoretical and research-based study with qualifications designed for a specific professional pathway." },
-  { title: "Professional registration and duration", description: "Explore medicine, law, engineering, accounting, pharmacy and teaching. Registration and supervised practice requirements depend on the role and regulator." },
-  { title: "Matric, APS and admission", description: "Check your degree admission status, institution-specific APS and subject requirements. Some applicants may qualify for mature-age exemption.", to: "/applications/aps-checker", action: "Check your APS" },
-  { title: "Funding and application planning", description: "Research NSFAS, Funza Lushaka, ISFAP and SAICA funding opportunities. Start early and confirm each provider's current deadlines.", to: "/bursaries", action: "Explore bursaries" },
-  { title: "Verify before paying", description: "Check the institution's status with DHET and the qualification on the NQF. Be cautious of guaranteed-admission claims." },
-];
-const degreeComparison = [
-  ["Focus", "Theory, research and transferable skills", "Preparation for a specific profession"],
-  ["Typical duration", "Often 3 years", "Often 4–6 years; training may follow"],
-  ["Career pathway", "Broad options and further study", "Defined professional route; registration may be required"],
-  ["Examples", "BA, general BSc", "MBChB, LLB, BEng, BPharm, BEd; accredited accounting pathways"],
-];
-const degreeNextSteps = [
-  { title: "Explore bursaries", description: "Find funding opportunities and review eligibility before applying.", to: "/bursaries", action: "Find bursaries" },
-  { title: "Apply to an institution", description: "Explore university and college applications, requirements and preparation.", to: "/applications", action: "Explore applications" },
-  { title: "Find your residence", description: "Plan where to live, compare accommodation near your campus and explore available options.", to: "/findmyres", action: "Find My Residence" },
 ];
 
 const TumeloCareerEducation = () => {
@@ -82,6 +60,10 @@ const TumeloCareerEducation = () => {
     };
   }, []);
 
+  const guide = normalizeFeaturedGuide(content.featured_guide);
+  const degreeVideoTitle = guide.title, degreeVideoSrc = guide.videoSrc, degreeYoutubeSearch = guide.youtubeUrl || youtubeSearchFallback;
+  const degreeLessons = guide.lessons, degreeComparison = guide.comparison, degreeNextSteps = guide.nextSteps;
+  useEffect(() => setDegreeVideoError(false), [degreeVideoSrc]);
   const featuredVideo = videos.find((video) => video.is_featured) || videos[0] || null;
   const embedUrl = useMemo(() => getEmbeddableVideoUrl(featuredVideo), [featuredVideo]);
   const transcriptIntro = featuredVideo?.transcript || content.summary;
@@ -131,29 +113,29 @@ const TumeloCareerEducation = () => {
               <p className="mx-auto mt-3 max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base md:text-lg">{content.subtitle}</p>
             </div>
 
-            <section aria-labelledby="degree-guide-title" className="mx-auto mt-8 max-w-6xl overflow-hidden rounded-2xl border bg-card shadow-sm">
+            {guide.enabled && <section aria-labelledby="degree-guide-title" className="mx-auto mt-8 max-w-6xl overflow-hidden rounded-2xl border bg-card shadow-sm">
               <div className="bg-slate-950">
-                <img src="/channels4_banner.jpg" alt="Tumelo Sithole channel banner" className="mx-auto block h-auto max-h-44 w-full object-contain" decoding="async" />
+                <img src={guide.bannerUrl} alt="Tumelo Sithole channel banner" className="mx-auto block h-auto max-h-44 w-full object-contain" decoding="async" />
               </div>
               <div className="space-y-5 p-4 sm:p-6 lg:p-8">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Featured career guidance</p>
                   <h2 id="degree-guide-title" className="mt-2 text-xl font-bold tracking-tight sm:text-3xl">{degreeVideoTitle}</h2>
-                  <div className="mt-3 flex flex-wrap items-center gap-3"><div className="flex h-14 w-24 items-center justify-center rounded-lg bg-white p-2 ring-1 ring-black/5"><img src="/logo.png" alt="Tumelo Sithole logo" className="max-h-full max-w-full object-contain" decoding="async" /></div><p className="text-sm text-muted-foreground">Presented by Tumelo Sithole · Career &amp; Education</p></div>
+                  <div className="mt-3 flex flex-wrap items-center gap-3"><div className="flex h-14 w-24 items-center justify-center rounded-lg bg-white p-2 ring-1 ring-black/5"><img src={guide.logoUrl} alt="Tumelo Sithole logo" className="max-h-full max-w-full object-contain" decoding="async" /></div><p className="text-sm text-muted-foreground">Presented by Tumelo Sithole · Career &amp; Education</p></div>
                 </div>
                 <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
                   <div className="min-w-0 space-y-3">
-                    <video aria-label={degreeVideoTitle} className="aspect-video w-full rounded-xl bg-black object-contain" controls playsInline preload="none" onError={() => setDegreeVideoError(true)}>
+                    <video key={degreeVideoSrc} aria-label={degreeVideoTitle} className="aspect-video w-full rounded-xl bg-black object-contain" controls playsInline preload="none" onError={() => setDegreeVideoError(true)}>
                       <source src={degreeVideoSrc} type="video/mp4" onError={() => setDegreeVideoError(true)} />
                       Your browser does not support embedded video.
                     </video>
-                    {degreeVideoError && <p role="status" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">The video could not load. Try refreshing the page or use the YouTube search below.</p>}
-                    <Button variant="outline" asChild className="h-auto max-w-full gap-2 whitespace-normal py-2"><a href={degreeYoutubeSearch} target="_blank" rel="noopener noreferrer">Find Tumelo Sithole on YouTube <ExternalLink className="h-4 w-4 shrink-0" /></a></Button>
-                    <p className="text-xs leading-5 text-muted-foreground">Video credit: Tumelo Sithole. The YouTube button opens a search for the original video.</p>
+                    {degreeVideoError && <p role="status" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">The video could not load. Try refreshing the page or use the YouTube link below.</p>}
+                    <Button variant="outline" asChild className="h-auto max-w-full gap-2 whitespace-normal py-2"><a href={degreeYoutubeSearch} target="_blank" rel="noopener noreferrer">{guide.youtubeUrl ? "Visit Tumelo on YouTube" : "Find Tumelo Sithole on YouTube"} <ExternalLink className="h-4 w-4 shrink-0" /></a></Button>
+                    <p className="text-xs leading-5 text-muted-foreground">Video credit: Tumelo Sithole. {guide.youtubeUrl ? "Open the original video or channel." : "The YouTube button opens a search for the original video."}</p>
                   </div>
                   <article className="min-w-0 rounded-xl border bg-muted/20 p-4 sm:p-5">
                     <div className="flex items-center gap-2"><BookOpen className="h-5 w-5 shrink-0 text-primary" /><h3 className="text-lg font-bold">About this video</h3></div>
-                    <p className="mt-3 text-sm leading-6 text-muted-foreground">Choosing the right qualification can shape your career entry points and future study options. Tumelo explains academic and professional degrees in South Africa, the NQF, professional registration, admission requirements, funding opportunities and how to verify institutions before paying.</p>
+                    <p className="mt-3 text-sm leading-6 text-muted-foreground">{guide.summary}</p>
                     <h4 className="mt-5 text-sm font-bold">Key learning areas</h4>
                     <ul className="mt-3 space-y-3 text-sm leading-6">
                       {degreeLessons.map((lesson) => <li key={lesson.title} className="flex items-start gap-2"><CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-primary" /><span>{lesson.title}</span></li>)}
@@ -165,17 +147,17 @@ const TumeloCareerEducation = () => {
                   <p className="text-sm text-muted-foreground">A summary of the lesson in its original topic order, not a verbatim transcript.</p>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{degreeLessons.map((lesson, index) => <article key={lesson.title} className="min-w-0 rounded-xl border bg-background p-4"><p className="text-xs font-semibold text-primary">Lesson {index + 1}</p><h4 className="mt-1 font-bold">{lesson.title}</h4><p className="mt-2 text-sm leading-6 text-muted-foreground">{lesson.description}</p>{lesson.to && <Link to={lesson.to} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary">{lesson.action}<ArrowRight className="h-4 w-4" /></Link>}</article>)}</div>
                   <div className="rounded-xl border p-4 sm:p-5"><h4 className="font-bold">Academic or professional: compare your options</h4><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm"><thead><tr className="border-b"><th scope="col" className="p-2">Feature</th><th scope="col" className="p-2">Academic</th><th scope="col" className="p-2">Professional</th></tr></thead><tbody>{degreeComparison.map(([feature, academic, professional]) => <tr key={feature} className="border-b last:border-0"><th scope="row" className="p-2 align-top font-medium">{feature}</th><td className="p-2 align-top text-muted-foreground">{academic}</td><td className="p-2 align-top text-muted-foreground">{professional}</td></tr>)}</tbody></table></div><p className="mt-3 text-xs text-muted-foreground">These are general patterns, not fixed rules. Check the specific programme and professional body's requirements.</p></div>
-                  <div className="rounded-xl bg-muted/40 p-4"><h4 className="font-bold">Tumelo's practical advice</h4><p className="mt-2 text-sm leading-6 text-muted-foreground">Choose for career fit, not prestige. Discuss options early with your family, check APS and subject requirements, prepare funding applications early and verify qualifications before paying. Application windows vary by institution and funding scheme; confirm current dates directly.</p><div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-primary"><a href="https://www.saqa.org.za/" target="_blank" rel="noopener noreferrer" className="underline">Verify qualifications (SAQA)</a><a href="https://www.dhet.gov.za/" target="_blank" rel="noopener noreferrer" className="underline">Check institutions (DHET)</a><a href="https://tumelosithole.co.za/" target="_blank" rel="noopener noreferrer" className="underline">Tumelo's guidance website</a></div></div>
+                  <div className="rounded-xl bg-muted/40 p-4"><h4 className="font-bold">Tumelo's practical advice</h4><p className="mt-2 text-sm leading-6 text-muted-foreground">{guide.advice}</p><div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-primary"><a href="https://www.saqa.org.za/" target="_blank" rel="noopener noreferrer" className="underline">Verify qualifications (SAQA)</a><a href="https://www.dhet.gov.za/" target="_blank" rel="noopener noreferrer" className="underline">Check institutions (DHET)</a><a href={guide.websiteUrl} target="_blank" rel="noopener noreferrer" className="underline">Tumelo's guidance website</a></div></div>
                 </div>
                 <div className="border-t pt-5">
                   <h3 className="text-lg font-bold sm:text-xl">Put your career plans into action</h3>
                   <p className="mt-1 text-sm text-muted-foreground">Continue with these additional ResKonnect student resources.</p>
                   <div className="mt-4 grid gap-3 md:grid-cols-3">
-                    {degreeNextSteps.map((item) => <Link key={item.to} to={item.to} className="group flex min-w-0 flex-col rounded-xl border bg-background p-4 transition hover:border-primary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><h4 className="font-bold group-hover:text-primary">{item.title}</h4><p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{item.description}</p><span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">{item.action}<ArrowRight className="h-4 w-4 shrink-0" /></span></Link>)}
+                    {degreeNextSteps.filter(item => item.to).map((item) => <Link key={item.title} to={item.to!} className="group flex min-w-0 flex-col rounded-xl border bg-background p-4 transition hover:border-primary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><h4 className="font-bold group-hover:text-primary">{item.title}</h4><p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{item.description}</p><span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">{item.action}<ArrowRight className="h-4 w-4 shrink-0" /></span></Link>)}
                   </div>
                 </div>
               </div>
-            </section>
+            </section>}
 
             <div className="mx-auto mt-10 max-w-6xl"><h2 className="text-xl font-bold sm:text-2xl">More career guidance from Tumelo</h2><p className="mt-1 text-sm text-muted-foreground">Explore additional guidance and resources from the existing Career &amp; Education library.</p></div>
             <div className="mx-auto mt-4 grid max-w-6xl gap-5 lg:grid-cols-[0.82fr_1.18fr]">
