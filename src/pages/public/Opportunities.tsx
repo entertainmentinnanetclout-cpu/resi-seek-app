@@ -3,6 +3,7 @@ import SEO from "@/components/SEO";
 import SeoInternalLinks from "@/components/seo/SeoInternalLinks";
 import OpportunityEngine from "@/components/opportunities/OpportunityEngine";
 import SeminarFeedback from "@/components/opportunities/SeminarFeedback";
+import InnovationAcademy from "@/components/opportunities/InnovationAcademy";
 import InnovationNetwork from "@/components/opportunities/InnovationNetwork";
 import YouthSeminarRegistration from "@/components/opportunities/YouthSeminarRegistration";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,7 @@ export const Opportunities = () => {
             <div className="mx-auto mt-10 max-w-7xl">
               <YouthSeminarRegistration />
               <InnovationNetwork />
+              <InnovationAcademy/>
               <SeminarFeedback/>
               <OpportunityEngine />
             </div>

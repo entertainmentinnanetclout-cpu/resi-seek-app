@@ -1,0 +1,16 @@
+export const MILESTONES=[["customer","Identify target customers"],["validation","Validate customer demand"],["prototype","Build a working prototype"],["security","Review security and privacy"],["pricing","Test pricing and costs"],["pilot","Complete a pilot"],["launch","Prepare launch and support"]] as const;
+export const STAGES=["discovery","validation","prototype","pilot","launch"] as const;
+export const safeResource=(raw:string)=>{try{const u=new URL(raw);return u.protocol==="https:"&&!u.username&&!u.password?u.href:null;}catch{return null;}};
+export const dateLabel=(value:string|null)=>value?new Date(value).toLocaleString("en-ZA",{timeZone:"Africa/Johannesburg",dateStyle:"medium",timeStyle:"short"})+" SAST":"To be confirmed";
+export const localSast=(value:string|null)=>value?new Date(new Date(value).getTime()+7200000).toISOString().slice(0,16):"";
+export const parseSast=(value:string)=>value?new Date(value+":00+02:00").toISOString():null;
+export type Learning={id:string;title:string;track:string;kind:string;summary:string;content:string;resource_url:string;starts_at:string|null;minutes:number;sort_order:number;published:boolean};
+export type Venture={id:string;user_id:string;idea_id:string|null;title:string;customer:string;validation:string;solution:string;pricing:string;marketing:string;security:string;next_step:string;stage:string;milestones:string[]};
+export type Mentor={user_id:string;display_name:string;expertise:string;bio:string;availability:string;directory_consent:boolean;status:string};
+export type Mentorship={id:string;user_id:string;mentor_id:string;venture_id:string|null;goal:string;mentor_note:string;staff_note:string;status:string};
+export type DemoEvent={id:string;title:string;description:string;format:string;starts_at:string|null;ends_at:string|null;submission_deadline:string|null;published:boolean;applications_open:boolean};
+export type Pitch={id:string;user_id:string;event_id:string;venture_id:string;title:string;summary:string;demo_url:string;ask:string;showcase_consent:boolean;status:string;problem_score:number|null;solution_score:number|null;feasibility_score:number|null;impact_score:number|null;feedback:string};
+export type Rsvp={user_id:string;event_id:string;role:string;interest:string;status:string};
+export const emptyVenture={title:"",customer:"",validation:"",solution:"",pricing:"",marketing:"",security:"",next_step:"",stage:"discovery",milestones:[] as string[]};
+export const ventureFields=[["customer","Target customers"],["validation","Evidence of demand / interviews"],["solution","Solution and prototype"],["pricing","Pricing, costs and revenue"],["marketing","Marketing and customer acquisition"],["security","Security, privacy and operational risks"],["next_step","Next measurable action"]] as const;
+export const scoreFields=[["problem_score","Problem evidence"],["solution_score","Solution quality"],["feasibility_score","Feasibility"],["impact_score","Impact"]] as const;
