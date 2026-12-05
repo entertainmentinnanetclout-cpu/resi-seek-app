@@ -12,3 +12,6 @@
   .rk-partner-track { animation: none; transform: none; }
   .rk-partner-copy, .rk-partner-pause { display: none; }
 }
+
+/* Pointer hover pauses only on devices with true hover; touch remains animated. */
+@media (hover: none) { .rk-partner-viewport:hover .rk-partner-track { animation-play-state: running; } .rk-partner-viewport:focus-within .rk-partner-track { animation-play-state: paused; } }

@@ -52,9 +52,9 @@ const MovingPartners = ({ items }: { items: ShowcaseItem[] }) => {
   const [paused, setPaused] = useState(false);
   const marks = items.filter(item => item.show_in_marquee).sort((a,b) => a.sort_order-b.sort_order).map(item => ({ id: item.id, name: item.name, logo: item.logo_url, href: item.website_url }));
   if (!marks.length) return null;
-  return <section aria-label="Featured partners" className="mb-7 rounded-2xl border bg-card p-4 sm:p-5">
+  return <section aria-label="Featured partners" className="mb-5 rounded-2xl border bg-background p-4 sm:p-5">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h3 className="text-sm font-bold uppercase tracking-wider text-primary">Our featured partners</h3>
+      <h2 className="text-sm font-bold uppercase tracking-wider text-primary">Our featured partners</h2>
       <button type="button" aria-pressed={paused} onClick={() => setPaused((value) => !value)} className="rk-partner-pause rounded-md border px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{paused ? "Resume animation" : "Pause animation"}</button>
     </div>
     <div className="rk-partner-viewport" data-paused={paused}>
@@ -66,8 +66,11 @@ const MovingPartners = ({ items }: { items: ShowcaseItem[] }) => {
   </section>;
 };
 
-const PartnerShowcase = ({ showMovingPartners = false }: { showMovingPartners?: boolean }) => {
+const PartnerShowcase = ({ showMovingPartners = false, marqueeOnly = false }: { showMovingPartners?: boolean; marqueeOnly?: boolean }) => {
   const [items, setItems] = useState<ShowcaseItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -82,12 +85,18 @@ const PartnerShowcase = ({ showMovingPartners = false }: { showMovingPartners?: 
 
       if (error) {
         console.warn("[PartnerShowcase] Unable to load published identities", error);
+        if (active) { setFailed(true); setLoading(false); }
         return;
       }
-      if (active) setItems((data || []) as ShowcaseItem[]);
+      if (active) { setItems((data || []) as ShowcaseItem[]); setFailed(false); setLoading(false); }
     };
 
+    setLoading(true);
+    setFailed(false);
     load();
+    const onFocus = () => { void load(); };
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
     const channel = supabase
       .channel("partner-showcase-public")
       .on("postgres_changes", { event: "*", schema: "public", table: "partner_showcase" }, load)
@@ -95,9 +104,17 @@ const PartnerShowcase = ({ showMovingPartners = false }: { showMovingPartners?: 
 
     return () => {
       active = false;
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [retry]);
+
+  if (marqueeOnly) {
+    if (items.some(item => item.show_in_marquee)) return <div id="featured-partners" className="mx-auto w-full max-w-7xl scroll-mt-28 px-4 pt-5 sm:px-6 lg:px-8"><MovingPartners items={items} /></div>;
+    if (loading || failed) return <section id="featured-partners" aria-label="Featured partners" className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 lg:px-8"><div className="rounded-xl border p-4"><h2 className="text-sm font-bold">Our featured partners</h2>{failed ? <div role="status" className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">Partner logos temporarily unavailable.<button type="button" className="min-h-11 rounded-md border px-3 font-semibold text-foreground" onClick={() => setRetry(v=>v+1)}>Retry</button></div> : <div role="status" aria-label="Loading partner logos" className="mt-3 flex gap-3 overflow-hidden">{[1,2,3].map(i=><div key={i} className="h-24 w-44 shrink-0 animate-pulse rounded-xl bg-muted"/>)}</div>}</div></section>;
+    return null;
+  }
 
   if (!items.length) return null;
 

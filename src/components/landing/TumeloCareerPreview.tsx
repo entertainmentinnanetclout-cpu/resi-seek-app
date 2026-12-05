@@ -86,7 +86,7 @@ const TumeloCareerPreview = () => {
           </div>
         </div>
       </section>
-      <PartnerShowcase showMovingPartners />
+      <PartnerShowcase />
     </>
   );
 };
