@@ -1,0 +1,40 @@
+import {readFileSync} from "node:fs";
+import assert from "node:assert/strict";
+import {test} from "node:test";
+const read=p=>readFileSync(p,"utf8");
+test("seminar uses dedicated public intake with limited permissions and inactive campaign drafts",()=>{
+ const sql=read("supabase/migrations/20261205173218_youth_seminar_registration.sql");
+ assert.match(sql,/alter table public\.seminar_registrations enable row level security/);
+ assert.match(sql,/revoke all on public\.seminar_registrations from anon,authenticated/);
+ assert.match(sql,/grant insert\(id,full_name,email,phone,participation,topic,idea,contact_consent,network_opt_in\)/);
+ assert.match(sql,/grant select on public\.seminar_registrations to authenticated/);
+ assert.doesNotMatch(sql,/grant select on public\.seminar_registrations to anon/);
+ assert.match(sql,/false,'landing'/);
+ assert.match(sql,/'all',false,true,100/);
+ assert.match(sql,/where delivery_status in \('sending','unknown'\)/);
+});
+test("registration and admin email response are linked without changing existing opportunity enquiries",()=>{
+ const form=read("src/components/opportunities/YouthSeminarRegistration.tsx");
+ assert.match(form,/\.from\("seminar_registrations"\)\.insert/);
+ assert.match(form,/network_opt_in:network/);
+ assert.match(form,/lock\.current/);
+ assert.match(read("src/pages/public/Opportunities.tsx"),/<YouthSeminarRegistration \/>/);
+ assert.match(read("src/pages/admin/AdminStudentOpportunities.tsx"),/value="seminar"/);
+ assert.match(read("src/pages/admin/AdminCommunicationsDepartment.tsx"),/Seminar responses/);
+ const inbox=read("src/components/admin/SeminarInbox.tsx");
+ assert.match(inbox,/tab=email&seminar=/);
+ assert.match(inbox,/reskonnect-seminar-email/);
+ assert.match(inbox,/action==="send"&&\(!preview\|\|!approved\)/);
+});
+test("seminar email server authenticates admin and confirms provider delivery before success",()=>{
+ const edge=read("supabase/functions/reskonnect-seminar-email/index.ts");
+ assert.match(edge,/db\.auth\.getUser\(token\)/);
+ assert.match(edge,/\.eq\("role","admin"\)/);
+ assert.match(edge,/if\(input.action==="preview"\)return/);
+ assert.match(edge,/gmail_get_connection_secret/);
+ assert.match(edge,/delivery_status:"sending"/);
+ assert.match(edge,/delivery_status:"sent"/);
+ assert.match(edge,/if\(saveError\)return/);
+ assert.match(edge,/return json\(\{sent:true/);
+ assert.match(read("supabase/config.toml"),/\[functions\.reskonnect-seminar-email\]\s*verify_jwt = true/);
+});
