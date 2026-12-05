@@ -1,4 +1,6 @@
 import SEO from "@/components/SEO";
+import TutArlcDirectory from "@/components/findmyres/TutArlcDirectory";
+import { useRef } from "react";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { AlertTriangle, Building2, ArrowUpDown, RefreshCw, Search, SlidersHorizontal, PanelLeftClose } from "lucide-react";
@@ -69,7 +71,8 @@ const FindMyRes = () => {
   const [searchParams] = useSearchParams();
   const location=useLocation();
   const [filtersOpen,setFiltersOpen]=useState(false);
-  useEffect(()=>{if(location.hash!=="#khanyisa-chat")return;let tries=0;const jump=()=>{const el=document.getElementById("khanyisa-chat");if(el){el.scrollIntoView({behavior:"smooth",block:"start"});clearInterval(timer);}};const timer=window.setInterval(()=>{jump();if(++tries>=30)clearInterval(timer);},100);return()=>clearInterval(timer);},[location.hash,location.search]);
+  useEffect(()=>{if(location.hash==="#tut-campus-residences")document.getElementById("tut-campus-residences")?.scrollIntoView({block:"start",behavior:"instant"});},[location.hash]);
+  useEffect(()=>{if(location.hash!=="#khanyisa-chat" && location.hash!=="#tut-campus-residences")return;let tries=0;const jump=()=>{const el=document.getElementById("khanyisa-chat");if(el){el.scrollIntoView({behavior:"smooth",block:"start"});clearInterval(timer);}};const timer=window.setInterval(()=>{jump();if(++tries>=30)clearInterval(timer);},100);return()=>clearInterval(timer);},[location.hash,location.search]);
   const { residences, loading, error: residenceError, refresh: refreshResidences } = useRealtimeResidences();
   const { sections } = useResidenceSections("findmyres");
   const { intent } = useUserIntent();
@@ -97,6 +100,8 @@ const FindMyRes = () => {
   const [privateTenantConfirmed,setPrivateTenantConfirmed]=useState(false);
   const [selectedResidence, setSelectedResidence] = useState<any | null>(null);
   const [applicationNotes, setApplicationNotes] = useState("");
+  const submitLock = useRef(false);
+  const [submittingApplication,setSubmittingApplication] = useState(false);
   const [institutionType, setInstitutionType] = useState<string>("university");
   const [appliedIntentStamp, setAppliedIntentStamp] = useState<string | null>(null);
 
@@ -208,7 +213,9 @@ const FindMyRes = () => {
   };
 
   const handleSubmitApplication = async () => {
-    if (!selectedResidence || !user) return;
+    if (!selectedResidence || !user || submitLock.current) return;
+    submitLock.current=true;setSubmittingApplication(true);
+    try {
     if(!canApplyToResidence(await getResidenceIntake(selectedResidence.id))){setShowApplyModal(false);toast.info("Applications are closed; please reserve for 2027.");navigate("/res/"+selectedResidence.id+"#reservations");return;}
     if(!privateTenantConfirmed){toast.error("Please confirm your private-paying tenant application.");return;}
     try {
@@ -230,6 +237,7 @@ const FindMyRes = () => {
     } catch (err: any) {
       toast.error(err.message || "Failed to submit application");
     }
+    } finally {submitLock.current=false;setSubmittingApplication(false);}
   };
 
   // Marketplace stays curated even when a search returns only directory records.
@@ -298,6 +306,8 @@ const FindMyRes = () => {
           totalCount={residences.length}
         />
         </VisualPageBlock>
+
+        <TutArlcDirectory />
 
         {/* Editorial premium placements are visible only until a student applies filters. */}
         <VisualPageBlock page="findmyres" sectionKey="spotlight" slot={byKey["spotlight"]} preview={isPreview}>
@@ -629,7 +639,7 @@ const FindMyRes = () => {
             <DialogClose asChild>
               <Button variant="outline">Cancel</Button>
             </DialogClose>
-            <Button onClick={handleSubmitApplication} disabled={!privateTenantConfirmed}>Submit Private Application</Button>
+            <Button onClick={handleSubmitApplication} disabled={!privateTenantConfirmed || submittingApplication}>{submittingApplication?"Submitting…":"Submit Private Application"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -708,7 +718,7 @@ const FindMyRes = () => {
 
       <CompareDrawer
         compareList={compareList}
-        onRemove={(id) => setCompareList((prev) => prev.filter((r) => r.id !== id))}
+        onRemove={(id) => {const removed=compareList.find(r=>r.id===id);setCompareList(prev=>prev.filter(r=>r.id!==id));if(removed)toast("Removed from comparison",{action:{label:"Undo",onClick:()=>setCompareList(prev=>prev.some(r=>r.id===id)||prev.length>=MAX_COMPARE?prev:[...prev,removed])}});}}
         onClear={() => setCompareList([])}
       />
     </DashboardLayout>

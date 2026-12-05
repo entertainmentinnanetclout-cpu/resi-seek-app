@@ -25,8 +25,7 @@ const TumeloCareerPreview = () => {
 
   return (
     <>
-      <section className="relative overflow-hidden border-b border-primary/10 bg-gradient-to-br from-primary/[0.045] via-background to-amber-50/60 py-10 dark:to-amber-950/10 md:py-14">
-        <div className="pointer-events-none absolute -right-20 top-0 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+      <section className="relative overflow-hidden border-b border-primary/10 rk-editorial bg-background py-10 md:py-14">
         <div className="container relative mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mx-auto grid max-w-6xl overflow-hidden rounded-3xl border border-primary/15 bg-card shadow-[0_24px_70px_-35px_hsl(var(--primary)/0.45)] lg:grid-cols-[0.9fr_1.1fr]">
             <div className="relative min-h-[300px] overflow-hidden bg-slate-950 lg:min-h-[390px]">
@@ -40,7 +39,7 @@ const TumeloCareerPreview = () => {
               <div className="absolute left-5 top-5 rounded-full border border-white/20 bg-slate-950/70 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-white backdrop-blur">
                 Strategic collaboration
               </div>
-              <div className="absolute inset-x-5 bottom-5 rounded-2xl border border-white/15 bg-slate-950/75 p-4 text-white backdrop-blur-md">
+              <div className="absolute inset-x-5 bottom-5 rounded-2xl border border-white/15 bg-slate-950/95 p-4 text-white">
                 <p className="text-xs font-medium text-blue-200">ResKonnect × Tumelo</p>
                 <p className="mt-1 text-lg font-bold leading-snug">Career & Education, connected.</p>
               </div>
@@ -87,7 +86,7 @@ const TumeloCareerPreview = () => {
           </div>
         </div>
       </section>
-      <PartnerShowcase />
+      <PartnerShowcase showMovingPartners />
     </>
   );
 };

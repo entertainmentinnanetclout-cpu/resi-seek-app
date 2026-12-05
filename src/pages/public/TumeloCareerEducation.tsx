@@ -26,6 +26,7 @@ import {
   loadTumeloCareerContent,
   type TumeloCareerContent,
 } from "@/features/tumelo/content";
+import { normalizeFeaturedGuide, youtubeSearchFallback } from "@/features/tumelo/featuredGuide";
 import { TUMELO_PORTRAIT } from "@/features/tumelo/portrait";
 import {
   getEmbeddableVideoUrl,
@@ -43,6 +44,7 @@ const exploreLinks = [
 ];
 
 const TumeloCareerEducation = () => {
+  const [degreeVideoError, setDegreeVideoError] = useState(false);
   const [content, setContent] = useState<TumeloCareerContent>(fallbackTumeloCareerContent);
   const [videos, setVideos] = useState<PartnerVideo[]>([]);
 
@@ -58,6 +60,10 @@ const TumeloCareerEducation = () => {
     };
   }, []);
 
+  const guide = normalizeFeaturedGuide(content.featured_guide);
+  const degreeVideoTitle = guide.title, degreeVideoSrc = guide.videoSrc, degreeYoutubeSearch = guide.youtubeUrl || youtubeSearchFallback;
+  const degreeLessons = guide.lessons, degreeComparison = guide.comparison, degreeNextSteps = guide.nextSteps;
+  useEffect(() => setDegreeVideoError(false), [degreeVideoSrc]);
   const featuredVideo = videos.find((video) => video.is_featured) || videos[0] || null;
   const embedUrl = useMemo(() => getEmbeddableVideoUrl(featuredVideo), [featuredVideo]);
   const transcriptIntro = featuredVideo?.transcript || content.summary;
@@ -95,9 +101,7 @@ const TumeloCareerEducation = () => {
       <SiteHeader />
 
       <main className="flex-1">
-        <section className="relative overflow-hidden border-b border-primary/10 bg-gradient-to-b from-primary/[0.055] via-background to-background py-10 md:py-14">
-          <div className="pointer-events-none absolute -left-28 top-24 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
-          <div className="pointer-events-none absolute -right-24 top-8 h-80 w-80 rounded-full bg-amber-400/10 blur-3xl" />
+        <section className="relative overflow-hidden border-b border-primary/10 rk-editorial bg-background py-10 md:py-14">
           <div className="container relative mx-auto px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-6xl text-center">
               <Link to="/career-education" className="mx-auto inline-flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3.5 py-2 text-xs font-semibold text-primary sm:text-sm">
@@ -107,7 +111,54 @@ const TumeloCareerEducation = () => {
               <p className="mx-auto mt-3 max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base md:text-lg">{content.subtitle}</p>
             </div>
 
-            <div className="mx-auto mt-8 grid max-w-6xl gap-5 lg:grid-cols-[0.82fr_1.18fr]">
+            {guide.enabled && <section aria-labelledby="degree-guide-title" className="mx-auto mt-8 max-w-6xl overflow-hidden rounded-2xl border bg-card shadow-sm">
+              <div className="bg-slate-950">
+                <img src={guide.bannerUrl} alt="Tumelo Sithole channel banner" className="mx-auto block h-auto max-h-44 w-full object-contain" decoding="async" />
+              </div>
+              <div className="space-y-5 p-4 sm:p-6 lg:p-8">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Featured career guidance</p>
+                  <h2 id="degree-guide-title" className="mt-2 text-xl font-bold tracking-tight sm:text-3xl">{degreeVideoTitle}</h2>
+                  <div className="mt-3 flex flex-wrap items-center gap-3"><div className="flex h-14 w-24 items-center justify-center rounded-lg bg-white p-2 ring-1 ring-black/5"><img src={guide.logoUrl} alt="Tumelo Sithole logo" className="max-h-full max-w-full object-contain" decoding="async" /></div><p className="text-sm text-muted-foreground">Presented by Tumelo Sithole · Career &amp; Education</p></div>
+                </div>
+                <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+                  <div className="min-w-0 space-y-3">
+                    <video key={degreeVideoSrc} aria-label={degreeVideoTitle} className="aspect-video w-full rounded-xl bg-black object-contain" controls playsInline preload="none" onError={() => setDegreeVideoError(true)}>
+                      <source src={degreeVideoSrc} type="video/mp4" onError={() => setDegreeVideoError(true)} />
+                      Your browser does not support embedded video.
+                    </video>
+                    {degreeVideoError && <p role="status" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">The video could not load. Try refreshing the page or use the YouTube link below.</p>}
+                    <Button variant="outline" asChild className="h-auto max-w-full gap-2 whitespace-normal py-2"><a href={degreeYoutubeSearch} target="_blank" rel="noopener noreferrer">{guide.youtubeUrl ? "Visit Tumelo on YouTube" : "Find Tumelo Sithole on YouTube"} <ExternalLink className="h-4 w-4 shrink-0" /></a></Button>
+                    <p className="text-xs leading-5 text-muted-foreground">Video credit: Tumelo Sithole. {guide.youtubeUrl ? "Open the original video or channel." : "The YouTube button opens a search for the original video."}</p>
+                  </div>
+                  <article className="min-w-0 rounded-xl border bg-muted/20 p-4 sm:p-5">
+                    <div className="flex items-center gap-2"><BookOpen className="h-5 w-5 shrink-0 text-primary" /><h3 className="text-lg font-bold">About this video</h3></div>
+                    <p className="mt-3 text-sm leading-6 text-muted-foreground">{guide.summary}</p>
+                    <h4 className="mt-5 text-sm font-bold">Key learning areas</h4>
+                    <ul className="mt-3 space-y-3 text-sm leading-6">
+                      {degreeLessons.map((lesson) => <li key={lesson.title} className="flex items-start gap-2"><CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-primary" /><span>{lesson.title}</span></li>)}
+                    </ul>
+                  </article>
+                </div>
+                <div className="space-y-4 border-t pt-5">
+                  <h3 className="text-lg font-bold sm:text-xl">Video guide: what you will learn</h3>
+                  <p className="text-sm text-muted-foreground">A summary of the lesson in its original topic order, not a verbatim transcript.</p>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{degreeLessons.map((lesson, index) => <article key={lesson.title} className="min-w-0 rounded-xl border bg-background p-4"><p className="text-xs font-semibold text-primary">Lesson {index + 1}</p><h4 className="mt-1 font-bold">{lesson.title}</h4><p className="mt-2 text-sm leading-6 text-muted-foreground">{lesson.description}</p>{lesson.to && <Link to={lesson.to} className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-primary">{lesson.action}<ArrowRight className="h-4 w-4" /></Link>}</article>)}</div>
+                  <div className="rounded-xl border p-4 sm:p-5"><h4 className="font-bold">Academic or professional: compare your options</h4><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-sm"><thead><tr className="border-b"><th scope="col" className="p-2">Feature</th><th scope="col" className="p-2">Academic</th><th scope="col" className="p-2">Professional</th></tr></thead><tbody>{degreeComparison.map(([feature, academic, professional]) => <tr key={feature} className="border-b last:border-0"><th scope="row" className="p-2 align-top font-medium">{feature}</th><td className="p-2 align-top text-muted-foreground">{academic}</td><td className="p-2 align-top text-muted-foreground">{professional}</td></tr>)}</tbody></table></div><p className="mt-3 text-xs text-muted-foreground">These are general patterns, not fixed rules. Check the specific programme and professional body's requirements.</p></div>
+                  <div className="rounded-xl bg-muted/40 p-4"><h4 className="font-bold">Tumelo's practical advice</h4><p className="mt-2 text-sm leading-6 text-muted-foreground">{guide.advice}</p><div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-primary"><a href="https://www.saqa.org.za/" target="_blank" rel="noopener noreferrer" className="underline">Verify qualifications (SAQA)</a><a href="https://www.dhet.gov.za/" target="_blank" rel="noopener noreferrer" className="underline">Check institutions (DHET)</a><a href={guide.websiteUrl} target="_blank" rel="noopener noreferrer" className="underline">Tumelo's guidance website</a></div></div>
+                </div>
+                <div className="border-t pt-5">
+                  <h3 className="text-lg font-bold sm:text-xl">Put your career plans into action</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">Continue with these additional ResKonnect student resources.</p>
+                  <div className="mt-4 grid gap-3 md:grid-cols-3">
+                    {degreeNextSteps.filter(item => item.to).map((item) => <Link key={item.title} to={item.to!} className="group flex min-w-0 flex-col rounded-xl border bg-background p-4 transition hover:border-primary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><h4 className="font-bold group-hover:text-primary">{item.title}</h4><p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{item.description}</p><span className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">{item.action}<ArrowRight className="h-4 w-4 shrink-0" /></span></Link>)}
+                  </div>
+                </div>
+              </div>
+            </section>}
+
+            <div className="mx-auto mt-10 max-w-6xl"><h2 className="text-xl font-bold sm:text-2xl">More career guidance from Tumelo</h2><p className="mt-1 text-sm text-muted-foreground">Explore additional guidance and resources from the existing Career &amp; Education library.</p></div>
+            <div className="mx-auto mt-4 grid max-w-6xl gap-5 lg:grid-cols-[0.82fr_1.18fr]">
               <article className="overflow-hidden rounded-2xl border bg-card shadow-sm">
                 <div className="relative aspect-[4/3] overflow-hidden bg-slate-950">
                   {embedUrl ? (
@@ -133,7 +184,7 @@ const TumeloCareerEducation = () => {
               </article>
 
               <article className="rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
-                <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary"><BookOpen className="h-5 w-5" /></div><h2 className="text-lg font-bold sm:text-xl">Video summary / transcript</h2></div>
+                <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary"><BookOpen className="h-5 w-5" /></div><h2 className="text-lg font-bold sm:text-xl">Additional guidance / transcript</h2></div>
                 <p className="mt-4 text-sm leading-6 text-muted-foreground">{transcriptIntro}</p>
                 <ul className="mt-5 space-y-3">{transcriptPoints.map((point) => <li key={point} className="flex items-start gap-3 text-sm leading-6"><CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-primary" /><span>{point}</span></li>)}</ul>
                 <div className="mt-6 border-t pt-4"><div className="flex flex-wrap gap-2">{transcriptTags.map((tag, index) => { const Icon = topicIcons[index % topicIcons.length]; return <span key={tag} className="inline-flex items-center gap-1.5 rounded-lg border border-primary/15 bg-primary/[0.035] px-3 py-2 text-xs font-semibold text-foreground"><Icon className="h-3.5 w-3.5 text-primary" /> {tag}</span>; })}</div></div>

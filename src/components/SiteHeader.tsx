@@ -30,6 +30,7 @@ export const PUBLIC_NAV = [
     to: "/living",
     children: [
       { label: "Find My Res", to: "/find" },
+      { label: "TUT campus residences (ARLC)", to: "/findmyres#tut-campus-residences" },
       { label: "2027 Reservations", to: "/find?reserve=2027" },
       { label: "Private Rentals", to: "/living/private-rentals" },
       { label: "Roommates", to: "/roommates" },
@@ -83,7 +84,7 @@ const SiteHeader = ({ search }: SiteHeaderProps) => {
       .signOut()
       .catch(() => toast.error("Could not sign out. Please retry."));
   const isActive = (to: string) => {
-    const pathname = to.split("?")[0];
+    const pathname = to.split(/[?#]/)[0];
     return (
       location.pathname === pathname ||
       location.pathname.startsWith(`${pathname}/`)
@@ -92,7 +93,7 @@ const SiteHeader = ({ search }: SiteHeaderProps) => {
 
   return (
     <Fragment>
-      <header className="sticky top-0 z-[1000] isolate max-w-full overflow-visible border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] shadow-sm backdrop-blur-md">
+      <header className="sticky top-0 z-[1000] isolate max-w-full overflow-visible border-b border-border bg-background pt-[env(safe-area-inset-top)]">
         <div className="border-b border-primary/10 bg-primary/[0.035]">
           <div className="container mx-auto flex max-w-7xl items-center justify-center gap-2 px-4 py-1.5 text-center text-[11px] font-semibold sm:text-xs">
             <CalendarDays className="h-3.5 w-3.5 shrink-0 text-primary" />
@@ -139,7 +140,7 @@ const SiteHeader = ({ search }: SiteHeaderProps) => {
               return (
                 <div
                   key={item.to}
-                  className="group relative z-[1020] overflow-visible"
+                  className="rk-nav-hover group relative z-[1020] overflow-visible"
                 >
                   <Link
                     to={item.to}
@@ -147,7 +148,7 @@ const SiteHeader = ({ search }: SiteHeaderProps) => {
                   >
                     {item.label} <ChevronDown className="h-3.5 w-3.5" />
                   </Link>
-                  <div className="pointer-events-none invisible absolute left-0 top-[calc(100%-2px)] z-[1200] min-w-[285px] pt-2 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100">
+                  <div className="rk-nav-panel pointer-events-none invisible absolute left-0 top-[calc(100%-2px)] z-[1200] min-w-[285px] pt-2 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100">
                     <div className="rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-2xl ring-1 ring-black/5">
                       <Link
                         to={item.to}
@@ -180,6 +181,7 @@ const SiteHeader = ({ search }: SiteHeaderProps) => {
           ) : null}
 
           <div className="ml-auto hidden items-center gap-2 md:flex">
+            <button type="button" aria-label="Open quick navigation (Ctrl or Command K)" onClick={()=>window.dispatchEvent(new Event("rk-open-command"))} className="hidden min-h-11 items-center gap-2 rounded-lg border px-3 text-xs font-semibold xl:flex">Quick navigation <kbd className="text-muted-foreground">⌘/Ctrl K</kbd></button>
             <ThemeToggle />
             <Button
               variant="ghost"

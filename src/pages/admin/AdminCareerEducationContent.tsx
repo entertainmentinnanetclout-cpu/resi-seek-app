@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import AdminFeaturedGuide from "@/components/admin/AdminFeaturedGuide";
 import { supabase } from "@/integrations/supabase/client";
 
 const client = supabase as any;
@@ -81,6 +82,7 @@ export const AdminCareerEducationContent = () => {
   const remove=async(video:VideoRow)=>{if(!window.confirm(`Delete “${video.title}”?`)) return;await client.from("partner_videos").delete().eq("id",video.id);await load();};
 
   return <div className="space-y-6">
+    <AdminFeaturedGuide />
     {content && <Card><CardHeader><CardTitle className="flex items-center gap-2"><Edit3 className="h-5 w-5"/> Edit live Tumelo section</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2">
       <div className="space-y-1.5"><Label>Section title</Label><Input value={content.section_title} onChange={e=>setContent({...content,section_title:e.target.value})}/></div>
       <div className="space-y-1.5"><Label>Partner name</Label><Input value={content.partner_name} onChange={e=>setContent({...content,partner_name:e.target.value})}/></div>

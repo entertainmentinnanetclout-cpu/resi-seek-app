@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import QuickNavigation from "@/components/QuickNavigation";
 import { isNativeApp } from "@/lib/accountRouting";
 import AccountPortals from "@/components/AccountPortals";
 import NativeAccountNavigation from "@/components/NativeAccountNavigation";
@@ -326,6 +327,7 @@ const App = () => {
           <ConnectivityStatus />
           <BrowserRouter>
             <AuthProvider>
+              <QuickNavigation />
               <NativeAccountNavigation />
               <UserIntentProvider>
                 <GrowthTracker />

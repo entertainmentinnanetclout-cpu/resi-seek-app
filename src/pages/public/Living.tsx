@@ -39,7 +39,7 @@ export const Living: React.FC = () => {
         canonicalPath="/living"
       />
 
-      <div className="bg-gradient-to-b from-primary/5 via-background to-background py-16 md:py-24">
+      <div className="rk-editorial bg-background py-12 md:py-20">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
 
           <div className="text-center max-w-3xl mx-auto space-y-4">
@@ -49,6 +49,7 @@ export const Living: React.FC = () => {
             </p>
           </div>
 
+          <div className="mx-auto flex max-w-6xl flex-col gap-3 border-y py-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-xl font-bold">TUT campus residences</h2><p className="mt-1 text-sm text-muted-foreground">Find ARLC residences and apply through TUT ITS.</p></div><Button asChild variant="outline"><Link to="/findmyres#tut-campus-residences">View campus directory <ArrowRight/></Link></Button></div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
             {isLoading && [0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-80 rounded-xl" />)}
 

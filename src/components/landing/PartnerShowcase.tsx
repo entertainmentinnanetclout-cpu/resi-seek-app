@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, ExternalLink, Handshake, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
+import "./partner-marquee.css";
+import { Link } from "react-router-dom";
+import { safePublicLink } from "@/features/tumelo/featuredGuide";
 
 interface ShowcaseItem {
   id: string;
@@ -14,6 +17,7 @@ interface ShowcaseItem {
   website_url: string | null;
   compliance_note: string | null;
   is_featured: boolean;
+  show_in_marquee: boolean;
   sort_order: number;
 }
 
@@ -31,7 +35,38 @@ const relationshipLabel = (item: ShowcaseItem) => {
   return labels[item.relationship_type] || "Ecosystem";
 };
 
-const PartnerShowcase = () => {
+const PartnerMark = ({ name, logo, href, duplicate = false }: { name: string; logo?: string; href?: string | null; duplicate?: boolean }) => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [logo]);
+  const body = <div className="flex h-24 w-44 shrink-0 flex-col items-center justify-center gap-2 rounded-xl border bg-white px-4 py-3 text-slate-900 sm:w-52">
+    {logo && !failed ? <img src={logo} alt="" className="h-12 w-full object-contain" decoding="async" onError={() => setFailed(true)} /> : null}
+    <span className="text-center text-xs font-semibold">{name}</span>
+  </div>;
+  const target = safePublicLink(href || "");
+  if (!target) return body;
+  const cls = "shrink-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
+  return target.startsWith("/") ? <Link to={target} className={cls} tabIndex={duplicate ? -1 : undefined}>{body}</Link> : <a href={target} target="_blank" rel="noopener noreferrer" className={cls} tabIndex={duplicate ? -1 : undefined}>{body}</a>;
+};
+
+const MovingPartners = ({ items }: { items: ShowcaseItem[] }) => {
+  const [paused, setPaused] = useState(false);
+  const marks = items.filter(item => item.show_in_marquee).sort((a,b) => a.sort_order-b.sort_order).map(item => ({ id: item.id, name: item.name, logo: item.logo_url, href: item.website_url }));
+  if (!marks.length) return null;
+  return <section aria-label="Featured partners" className="mb-7 rounded-2xl border bg-card p-4 sm:p-5">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-sm font-bold uppercase tracking-wider text-primary">Our featured partners</h3>
+      <button type="button" aria-pressed={paused} onClick={() => setPaused((value) => !value)} className="rk-partner-pause rounded-md border px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{paused ? "Resume animation" : "Pause animation"}</button>
+    </div>
+    <div className="rk-partner-viewport" data-paused={paused}>
+      <div className="rk-partner-track">
+        <div className="rk-partner-set">{marks.map((mark) => <PartnerMark key={mark.id} {...mark} />)}</div>
+        <div className="rk-partner-set rk-partner-copy" aria-hidden="true">{marks.map((mark) => <PartnerMark key={mark.id} {...mark} duplicate />)}</div>
+      </div>
+    </div>
+  </section>;
+};
+
+const PartnerShowcase = ({ showMovingPartners = false }: { showMovingPartners?: boolean }) => {
   const [items, setItems] = useState<ShowcaseItem[]>([]);
 
   useEffect(() => {
@@ -39,7 +74,7 @@ const PartnerShowcase = () => {
     const load = async () => {
       const { data, error } = await (supabase as any)
         .from("partner_showcase")
-        .select("id, slug, name, relationship_type, short_label, description, logo_url, website_url, compliance_note, is_featured, sort_order")
+        .select("id, slug, name, relationship_type, short_label, description, logo_url, website_url, compliance_note, is_featured, sort_order, show_in_marquee")
         .eq("is_published", true)
         .order("is_featured", { ascending: false })
         .order("sort_order", { ascending: true })
@@ -89,6 +124,8 @@ const PartnerShowcase = () => {
             </div>
           </div>
 
+          {showMovingPartners && <MovingPartners items={items} />}
+
           {foundingCompany && (
             <div className="mb-5 overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/[0.07] via-background to-cyan-500/[0.06] shadow-sm">
               <div className="grid gap-5 p-5 sm:p-6 md:grid-cols-[220px_1fr_auto] md:items-center">
@@ -133,12 +170,12 @@ const PartnerShowcase = () => {
                 const body = (
                   <div className="group flex h-full min-h-[150px] flex-col items-center justify-center rounded-2xl border bg-background px-4 py-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md">
                     <div className="flex h-16 w-full items-center justify-center rounded-xl bg-white p-2.5 ring-1 ring-black/5 dark:bg-white">
-                      <img
+                      {item.logo_url ? <img
                         src={item.logo_url}
                         alt={`${item.name} logo`}
                         className="max-h-11 max-w-full object-contain"
                         loading="lazy"
-                      />
+                      /> : <span className="text-xs font-semibold text-slate-900">{item.name}</span>}
                     </div>
                     <p className="mt-3 line-clamp-2 text-sm font-bold text-foreground">{item.name}</p>
                     <Badge variant="outline" className="mt-2 max-w-full truncate text-[10px] font-semibold">
@@ -148,8 +185,8 @@ const PartnerShowcase = () => {
                   </div>
                 );
 
-                return item.website_url ? (
-                  <a key={item.id} href={item.website_url} target="_blank" rel="noreferrer" aria-label={`Visit ${item.name}`}>
+                return safePublicLink(item.website_url || "") ? (
+                  <a key={item.id} href={safePublicLink(item.website_url || "") || undefined} target="_blank" rel="noreferrer" aria-label={`Visit ${item.name}`}>
                     {body}
                   </a>
                 ) : (
