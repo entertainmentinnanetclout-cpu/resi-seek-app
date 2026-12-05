@@ -71,8 +71,7 @@ const FindMyRes = () => {
   const [searchParams] = useSearchParams();
   const location=useLocation();
   const [filtersOpen,setFiltersOpen]=useState(false);
-  useEffect(()=>{if(location.hash==="#tut-campus-residences")document.getElementById("tut-campus-residences")?.scrollIntoView({block:"start",behavior:"instant"});},[location.hash]);
-  useEffect(()=>{if(location.hash!=="#khanyisa-chat" && location.hash!=="#tut-campus-residences")return;let tries=0;const jump=()=>{const el=document.getElementById("khanyisa-chat");if(el){el.scrollIntoView({behavior:"smooth",block:"start"});clearInterval(timer);}};const timer=window.setInterval(()=>{jump();if(++tries>=30)clearInterval(timer);},100);return()=>clearInterval(timer);},[location.hash,location.search]);
+  useEffect(()=>{if(location.hash!=="#khanyisa-chat")return;let tries=0;const jump=()=>{const el=document.getElementById("khanyisa-chat");if(el){el.scrollIntoView({behavior:"smooth",block:"start"});clearInterval(timer);}};const timer=window.setInterval(()=>{jump();if(++tries>=30)clearInterval(timer);},100);return()=>clearInterval(timer);},[location.hash,location.search]);
   const { residences, loading, error: residenceError, refresh: refreshResidences } = useRealtimeResidences();
   const { sections } = useResidenceSections("findmyres");
   const { intent } = useUserIntent();
@@ -167,7 +166,7 @@ const FindMyRes = () => {
     if (isPreview) { setShowFirstVisitModal(false); return; }
     if (!user) {
       const visited = localStorage.getItem("reskonnect_visited");
-      if (!visited && !searchParams.has("query") && !searchParams.has("discovery") && !searchParams.has("ask") && location.hash!=="#khanyisa-chat") {
+      if (!visited && !searchParams.has("query") && !searchParams.has("discovery") && !searchParams.has("ask") && location.hash!=="#khanyisa-chat" && location.hash!=="#tut-campus-residences") {
         const timer = setTimeout(() => setShowFirstVisitModal(true), 2000);
         return () => clearTimeout(timer);
       }
@@ -306,8 +305,6 @@ const FindMyRes = () => {
           totalCount={residences.length}
         />
         </VisualPageBlock>
-
-        <TutArlcDirectory />
 
         {/* Editorial premium placements are visible only until a student applies filters. */}
         <VisualPageBlock page="findmyres" sectionKey="spotlight" slot={byKey["spotlight"]} preview={isPreview}>
@@ -564,6 +561,8 @@ const FindMyRes = () => {
 
 
         </VisualPageBlock>
+        <TutArlcDirectory catalogueLoading={loading} />
+
                 {/* SEO Text */}
         <VisualPageBlock page="findmyres" sectionKey="seo-info" slot={byKey["seo-info"]} preview={isPreview}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">

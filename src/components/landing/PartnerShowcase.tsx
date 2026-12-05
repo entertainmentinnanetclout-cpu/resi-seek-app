@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, ExternalLink, Handshake, ShieldCheck, Sparkles } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, EXTERNAL_SUPABASE_URL, EXTERNAL_SUPABASE_ANON_KEY } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import "./partner-marquee.css";
 import { Link } from "react-router-dom";
@@ -52,7 +52,7 @@ const MovingPartners = ({ items }: { items: ShowcaseItem[] }) => {
   const [paused, setPaused] = useState(false);
   const marks = items.filter(item => item.show_in_marquee).sort((a,b) => a.sort_order-b.sort_order).map(item => ({ id: item.id, name: item.name, logo: item.logo_url, href: item.website_url }));
   if (!marks.length) return null;
-  return <section aria-label="Featured partners" className="mb-7 rounded-2xl border bg-card p-4 sm:p-5">
+  return <section aria-label="Featured partners" className="rounded-2xl border bg-card p-4 sm:p-5">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h3 className="text-sm font-bold uppercase tracking-wider text-primary">Our featured partners</h3>
       <button type="button" aria-pressed={paused} onClick={() => setPaused((value) => !value)} className="rk-partner-pause rounded-md border px-3 py-1.5 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{paused ? "Resume animation" : "Pause animation"}</button>
@@ -66,28 +66,36 @@ const MovingPartners = ({ items }: { items: ShowcaseItem[] }) => {
   </section>;
 };
 
-const PartnerShowcase = ({ showMovingPartners = false }: { showMovingPartners?: boolean }) => {
+const PartnerShowcase = ({ showMovingPartners = false, marqueeOnly = false }: { showMovingPartners?: boolean; marqueeOnly?: boolean }) => {
   const [items, setItems] = useState<ShowcaseItem[]>([]);
+  const [loadState,setLoadState] = useState<"loading"|"ready"|"error">("loading");
+  const [retry,setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
+    let controller: AbortController | undefined;
     const load = async () => {
-      const { data, error } = await (supabase as any)
-        .from("partner_showcase")
-        .select("id, slug, name, relationship_type, short_label, description, logo_url, website_url, compliance_note, is_featured, sort_order, show_in_marquee")
-        .eq("is_published", true)
-        .order("is_featured", { ascending: false })
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true });
-
-      if (error) {
-        console.warn("[PartnerShowcase] Unable to load published identities", error);
-        return;
-      }
-      if (active) setItems((data || []) as ShowcaseItem[]);
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      const timeout=window.setTimeout(()=>request.abort(),12000);
+      try {
+        const url=new URL("/rest/v1/partner_showcase",EXTERNAL_SUPABASE_URL);
+        url.searchParams.set("select","id,slug,name,relationship_type,short_label,description,logo_url,website_url,compliance_note,is_featured,sort_order,show_in_marquee");
+        url.searchParams.set("is_published","eq.true");
+        url.searchParams.set("order","is_featured.desc,sort_order.asc,created_at.asc");
+        const response=await fetch(url,{headers:{apikey:EXTERNAL_SUPABASE_ANON_KEY,Authorization:"Bearer "+EXTERNAL_SUPABASE_ANON_KEY,Accept:"application/json"},signal:request.signal,cache:"no-store"});
+        if(!response.ok)throw Error("Partner catalogue HTTP "+response.status);
+        const data=await response.json();
+        if(!Array.isArray(data))throw Error("Unexpected partner catalogue response");
+        if(active&&controller===request){setItems(data);setLoadState("ready");}
+      } catch(error) {
+        if(active&&controller===request){setLoadState("error");console.warn("[PartnerShowcase] Unable to load published identities",error);}
+      } finally {window.clearTimeout(timeout);}
     };
 
     load();
+    window.addEventListener("focus",load);
     const channel = supabase
       .channel("partner-showcase-public")
       .on("postgres_changes", { event: "*", schema: "public", table: "partner_showcase" }, load)
@@ -95,10 +103,18 @@ const PartnerShowcase = ({ showMovingPartners = false }: { showMovingPartners?: 
 
     return () => {
       active = false;
+      controller?.abort();
+      window.removeEventListener("focus",load);
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [retry]);
 
+  if(marqueeOnly){
+    if(loadState==="ready"&&!items.some(item=>item.show_in_marquee))return null;
+    return <div id="landing-partners" className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8">
+      {items.some(item=>item.show_in_marquee)?<MovingPartners items={items}/>:<section aria-label="Featured partners" className="rounded-xl border bg-card p-5"><h2 className="text-sm font-bold">Our featured partners</h2>{loadState==="error"?<div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><p>Partner logos could not load.</p><button type="button" className="font-semibold text-primary underline" onClick={()=>{setLoadState("loading");setRetry(n=>n+1)}}>Retry</button></div>:<div role="status" className="mt-3 flex gap-3 overflow-hidden">{[0,1,2].map(i=><div key={i} className="h-24 w-44 shrink-0 animate-pulse rounded-lg bg-muted"/>)}<span className="sr-only">Loading featured partners</span></div>}</section>}
+    </div>;
+  }
   if (!items.length) return null;
 
   const foundingCompany = items.find((item) => item.relationship_type === "founding_company");
